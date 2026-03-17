@@ -70,23 +70,29 @@ document.addEventListener('DOMContentLoaded', () => {
     grid.appendChild(card);
   });
   
-  // Handle navigation button clicks (placeholders)
+  // Handle navigation button clicks
   const askQuestionBtn = document.querySelector('a[href="#ask-question"]');
   const interactiveLabBtn = document.querySelector('a[href="#interactive-lab"]');
   
   if (askQuestionBtn) {
     askQuestionBtn.addEventListener('click', (e) => {
       e.preventDefault();
-      // TODO: Route to question interface when backend is integrated
-      console.log('Ask a Question clicked');
+      // For now, scroll to the interactive lab grid since there isn't a specific ask question page yet
+      const gridPosition = document.querySelector('.subjects-grid')?.getBoundingClientRect().top + window.scrollY - 100;
+      if (gridPosition) {
+        window.scrollTo({ top: gridPosition, behavior: 'smooth' });
+      }
     });
   }
   
   if (interactiveLabBtn) {
     interactiveLabBtn.addEventListener('click', (e) => {
       e.preventDefault();
-      // TODO: Route to interactive lab selection when backend is integrated
-      console.log('Interactive Lab clicked');
+      // Scroll to the interactive lab grid
+      const gridPosition = document.querySelector('.subjects-grid')?.getBoundingClientRect().top + window.scrollY - 100;
+      if (gridPosition) {
+        window.scrollTo({ top: gridPosition, behavior: 'smooth' });
+      }
     });
   }
   
