@@ -6,9 +6,10 @@ Interactive Trigonometric Graph Interface (Streamlit + Plotly)
 - Graph updates in real time with a marker at the chosen angle.
 - Supports sin, cos, tan, csc, sec, cot and handles discontinuities.
 """
-import streamlit as st
-import numpy as np
-import plotly.graph_objects as go
+import streamlit as st # type: ignore
+import numpy as np # type: ignore
+import plotly.graph_objects as go # type: ignore
+import math
 
 st.set_page_config(page_title="Interactive Trig Visualizer", layout="wide")
 
@@ -97,7 +98,7 @@ segments_x = []
 segments_y = []
 current_x = []
 current_y = []
-for xi, yi, br in zip(x_degs, y_vals, break_mask):
+for xi, yi, br in zip(list(x_degs), list(y_vals), list(break_mask)): # type: ignore
     if br:
         if current_x:
             segments_x.append(np.array(current_x))
@@ -122,14 +123,14 @@ for sx, sy in zip(segments_x, segments_y):
 # add a vertical marker at the chosen degree
 x_sel = float(angle_deg)
 y_sel, ok = compute_trig(func, np.array([deg2rad(x_sel)]))
-y_point = y_sel[0] if ok[0] and np.isfinite(y_sel[0]) else None
+y_point = y_sel[0] if ok[0] and np.isfinite(y_sel[0]) else None # type: ignore
 
 # vertical line
 fig.add_vline(x=x_sel, line_width=1, line_dash="dash", line_color="green", annotation_text=f"{x_sel:.3f}°", annotation_position="top left")
 
 # point marker if finite and within clipping
 if y_point is not None and np.abs(y_point) < 1e5:
-    fig.add_trace(go.Scatter(x=[x_sel], y=[y_point], mode="markers+text", marker=dict(size=10, color="red"),
+    fig.add_trace(go.Scatter(x=[x_sel], y=[y_point], mode="markers+text", marker={"size": 10, "color": "red"},
                              text=[f"{y_point:.4f}"], textposition="top center", name="value"))
 
 # layout
@@ -147,14 +148,18 @@ fig.update_xaxes(showgrid=show_grid)
 # Add asymptote hints for tan/cot/sec/csc where denominator ~ 0
 if func in ("tan", "sec"):
     # cos zeroes produce tan and sec asymptotes at cos(x)=0 -> x = 90 + k*180 degrees
-    k_vals = np.arange(math.floor((x_left-90)/180)-1, math.ceil((x_right-90)/180)+1)
+    start_k = int(math.floor((float(x_left)-90.0)/180.0)) - 1 # type: ignore
+    end_k = int(math.ceil((float(x_right)-90.0)/180.0)) + 1 # type: ignore
+    k_vals = np.arange(start_k, end_k)
     for k in k_vals:
         xpos = 90 + 180*k
         if x_left - 1 <= xpos <= x_right + 1:
             fig.add_vline(x=xpos, line_width=1, line_dash="dot", line_color="gray", opacity=0.5)
 if func in ("cot", "csc"):
     # sin zeroes produce csc and cot asymptotes at x = k*180 degrees
-    k_vals = np.arange(math.floor(x_left/180)-1, math.ceil(x_right/180)+1)
+    start_k = int(math.floor(float(x_left)/180.0)) - 1 # type: ignore
+    end_k = int(math.ceil(float(x_right)/180.0)) + 1 # type: ignore
+    k_vals = np.arange(start_k, end_k)
     for k in k_vals:
         xpos = 180 * k
         if x_left - 1 <= xpos <= x_right + 1:
@@ -177,14 +182,21 @@ col3.metric("Function", func)
 st.markdown("### Quick examples")
 c1, c2, c3, c4 = st.columns(4)
 if c1.button("sin 30°"):
-    st.experimental_set_query_params(func="sin", angle=30)
+    st.query_params["func"] = "sin"
+    st.query_params["angle"] = "30"
     st.experimental_rerun()
 if c2.button("cos 60°"):
-    st.experimental_set_query_params(func="cos", angle=60); st.experimental_rerun()
+    st.query_params["func"] = "cos"
+    st.query_params["angle"] = "60"
+    st.experimental_rerun()
 if c3.button("tan 45°"):
-    st.experimental_set_query_params(func="tan", angle=45); st.experimental_rerun()
+    st.query_params["func"] = "tan"
+    st.query_params["angle"] = "45"
+    st.experimental_rerun()
 if c4.button("csc 30°"):
-    st.experimental_set_query_params(func="csc", angle=30); st.experimental_rerun()
+    st.query_params["func"] = "csc"
+    st.query_params["angle"] = "30"
+    st.experimental_rerun()
 
 st.markdown("### Notes")
 st.write("- For reciprocal functions (csc/sec/cot) the function is undefined where denominator = 0; you will see asymptote lines.")

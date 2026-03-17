@@ -1,0 +1,4 @@
+# This file is used internally by FFMPEG.
+file 'file:C:/Users/Bhavitha/Desktop/educationweb/EducationPlatform/media/videos/binary_search/480p15/partial_movie_files/AutoTeach/1185818338_626192091_223132457.mp4'
+file 'file:C:/Users/Bhavitha/Desktop/educationweb/EducationPlatform/media/videos/binary_search/480p15/partial_movie_files/AutoTeach/624642324_1839128356_88239300.mp4'
+file 'file:C:/Users/Bhavitha/Desktop/educationweb/EducationPlatform/media/videos/binary_search/480p15/partial_movie_files/AutoTeach/624642324_3609999706_3545964555.mp4'

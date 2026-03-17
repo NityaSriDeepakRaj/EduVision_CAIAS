@@ -2,57 +2,74 @@ from manim import *
 
 class AutoTeach(Scene):
     def construct(self):
-        title = Text("Projectile Motion", font_size=48)
-        self.play(Write(title))
-        self.wait()
-        self.play(title.animate.to_edge(UP))
-
-        ax = Axes(x_range=[0, 10, 1], y_range=[0, 5, 1], x_length=10, y_length=5)
-        self.play(Create(ax))
-        self.wait()
-
-        g = -9.8
-        v0 = 8
-        ang = 50 * DEGREES
-        vx = v0 * np.cos(ang)
-        vy = v0 * np.sin(ang)
-
-        def pos(t):
-            x = vx * t
-            y = vy * t + 0.5 * g * t * t
-            return ax.coords_to_point(x, max(y, 0))
-
-        trail = VMobject()
-        trail.set_points_as_corners([pos(0), pos(0)])
-        trail.set_stroke(BLUE, 3)
-        self.add(trail)
-
-        ball = Dot(point=pos(0), color=RED, radius=0.1)
-        self.add(ball)
-
-        dt = 0.05
-        t = 0
-        while pos(t)[1] > -10:
-            t += dt
-            new = pos(t)
-            trail.add_line_to(new)
-            ball.move_to(new)
-            self.wait(dt)
-
-        vtxt = Text("Velocity", font_size=24).next_to(ball, UR)
-        varrow = Arrow(ball.get_center(), ball.get_center() + 0.5 * np.array([vx, vy, 0]), buff=0, color=YELLOW)
-        self.play(Create(varrow), Write(vtxt))
-
-        self.wait()
-        self.play(FadeOut(vtxt), FadeOut(varrow))
-
-        ctxt = Text("Gravity", font_size=24).next_to(ball, DOWN)
-        carrow = Arrow(ball.get_center(), ball.get_center() + 0.3 * DOWN, buff=0, color=GREEN)
-        self.play(Create(carrow), Write(ctxt))
-
-        self.wait()
-        self.play(FadeOut(ctxt), FadeOut(carrow))
-
-        end = Text("Parabolic Path", font_size=36).to_edge(DOWN)
-        self.play(Write(end))
+        # 1) Title
+        title = Text("Projectile Motion", font_size=72).to_edge(UP)
+        subtitle = Text("Motion under gravity", font_size=36).next_to(title, DOWN)
+        self.play(Write(title), FadeIn(subtitle))
         self.wait(2)
+        self.play(FadeOut(title), FadeOut(subtitle))
+
+        # 2) Concept introduction
+        concept = Text("A projectile follows a curved path called a parabola", font_size=36).to_edge(UP)
+        self.play(Write(concept))
+        self.wait(2)
+
+        # 3) Step-by-step animation
+        # Axes
+        axes = Axes(
+            x_range=[0, 10, 1],
+            y_range=[0, 5, 1],
+            axis_config={"include_numbers": True, "tip_width": 0.2, "tip_height": 0.2},
+        ).scale(0.8).to_edge(DOWN, buff=1.2)
+        axes_labels = axes.get_axis_labels(x_label="x", y_label="y")
+        self.play(Create(axes), Write(axes_labels))
+        self.wait(1)
+
+        # Initial velocity vector
+        v0_vec = Arrow(start=axes.c2p(0, 0), end=axes.c2p(3, 3), buff=0, color=YELLOW)
+        v0_label = MathTex(r"\vec{v}_0", font_size=36).next_to(v0_vec.get_end(), UP)
+        self.play(Create(v0_vec), Write(v0_label))
+        self.wait(1)
+
+        # Horizontal and vertical components
+        v0_x = Arrow(start=axes.c2p(0, 0), end=axes.c2p(3, 0), buff=0, color=BLUE)
+        v0_y = Arrow(start=axes.c2p(3, 0), end=axes.c2p(3, 3), buff=0, color=GREEN)
+        v0_x_label = MathTex(r"v_{0x}", font_size=32, color=BLUE).next_to(v0_x, DOWN)
+        v0_y_label = MathTex(r"v_{0y}", font_size=32, color=GREEN).next_to(v0_y, RIGHT)
+        self.play(Create(v0_x), Create(v0_y), Write(v0_x_label), Write(v0_y_label))
+        self.wait(1)
+
+        # Fade components
+        self.play(FadeOut(v0_x), FadeOut(v0_y), FadeOut(v0_x_label), FadeOut(v0_y_label))
+        self.wait(1)
+
+        # Trajectory path
+        path_func = lambda t: axes.c2p(3 * t, 3 * t - 0.5 * 9.8 * t ** 2)
+        path = VMobject()
+        path.set_points_smoothly([path_func(t) for t in np.linspace(0, 1.2, 100)])
+        path.set_color(PURPLE)
+        self.play(Create(path))
+        self.wait(1)
+
+        # Moving projectile dot
+        dot = Dot(color=RED).move_to(axes.c2p(0, 0))
+        self.add(dot)
+        self.wait(1)
+        for t in np.linspace(0, 1.2, 60):
+            self.play(dot.animate.move_to(path_func(t)), run_time=0.05)
+        self.wait(1)
+
+        # Remove trajectory and dot
+        self.play(FadeOut(path), FadeOut(dot))
+
+        # 4) Final summary
+        summary = VGroup(
+            Text("Key takeaways:", font_size=40),
+            Text("• Horizontal velocity stays constant", font_size=32),
+            Text("• Vertical velocity changes with gravity", font_size=32),
+            Text("• Path is a parabola", font_size=32),
+        ).arrange(DOWN, aligned_edge=LEFT).to_edge(UP)
+        self.play(Write(summary))
+        self.wait(4)
+
+        self.play(FadeOut(summary), FadeOut(concept), FadeOut(axes), FadeOut(axes_labels), FadeOut(v0_vec), FadeOut(v0_label))

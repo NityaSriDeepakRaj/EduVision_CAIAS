@@ -17,24 +17,33 @@
       </a>
       <h1 class="nav-title">Computer Science</h1>
       <div class="nav-actions">
-        <button class="nav-btn nav-btn-secondary" id="gesture-guide-btn" aria-label="Show gesture guide">
-          Gesture Guide
-        </button>
       </div>
     </div>
   </nav>
 
   <!-- Main Content -->
   <main class="main-content">
+    <!-- Topic Input Section -->
+    <section class="topic-input-section" role="region" aria-label="Topic input">
+      <div class="topic-input-container">
+        <label for="topic-input" class="topic-label">Enter Computer Science Topic</label>
+        <div class="input-group">
+          <input 
+            type="text" 
+            id="topic-input" 
+            class="topic-input" 
+            placeholder="e.g., Data Structures, Neural Networks, Cloud Computing..."
+            aria-label="Topic input"
+          />
+          <button id="generate-btn" class="generate-btn" data-accent="cs">
+            Generate
+          </button>
+        </div>
+      </div>
+    </section>
+
     <!-- Action Buttons -->
     <section class="action-buttons" role="region" aria-label="Primary actions">
-      <a href="ttv/" class="action-btn action-btn-primary" data-accent="cs">
-        <span class="btn-icon">✨</span>
-        <span class="btn-text">
-          <strong>Text → Animation</strong>
-          <small>Convert descriptions to visuals</small>
-        </span>
-      </a>
     </section>
 
     <!-- Preview Panel -->
@@ -52,7 +61,6 @@
           <div class="preview-canvas" id="preview-canvas" role="img" aria-label="Animation canvas">
             <div class="canvas-placeholder">
               <p>Animation canvas will appear here</p>
-              <small>Ready for gesture control integration</small>
             </div>
           </div>
         </div>
@@ -76,16 +84,46 @@
               <summary>Scene Data</summary>
               <pre class="breakdown-json">{
   "subject": "computer-science",
-  "type": "interactive",
-  "components": [],
-  "gestures": {
-    "left_hand": "angle_control",
-    "right_hand": "velocity_control"
-  }
+  "type": "animation",
+  "components": []
 }</pre>
             </details>
           </div>
         </aside>
+      </div>
+    </section>
+    <!-- Content Boxes Section (AI Results) -->
+    <section class="content-boxes" role="region" aria-label="AI Learning Content">
+      <div class="boxes-container">
+        <!-- Audio Narration Box -->
+        <div class="content-box audio-box">
+          <div class="box-header">
+            <h3>🔊 Audio Narration</h3>
+          </div>
+          <div class="box-content" id="audio-box-content">
+            <p class="box-placeholder">Audio narration will appear here after generating animation</p>
+          </div>
+        </div>
+
+        <!-- Summary Box -->
+        <div class="content-box summary-box">
+          <div class="box-header">
+            <h3>📝 Topic Summary</h3>
+          </div>
+          <div class="box-content" id="summary-box-content">
+            <p class="box-placeholder">Summary of the topic will appear here</p>
+          </div>
+        </div>
+
+        <!-- MCQ Quiz Box -->
+        <div class="content-box mcq-box">
+          <div class="box-header">
+            <h3>❓ Interactive Quiz</h3>
+          </div>
+          <div class="box-content" id="mcq-box-content">
+            <p class="box-placeholder">MCQ questions will appear here</p>
+          </div>
+        </div>
       </div>
     </section>
   </main>

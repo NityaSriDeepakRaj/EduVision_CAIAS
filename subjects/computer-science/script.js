@@ -5,16 +5,12 @@
 import { showModal } from '../../shared/components/modal.js';
 import { createEl } from '../../shared/libs/utils.js';
 
+const API_BASE = 'http://localhost:5000/api/tta';
+
 // Initialize page
 document.addEventListener('DOMContentLoaded', () => {
-  // Gesture Guide Modal
-  const gestureGuideBtn = document.getElementById('gesture-guide-btn');
-  if (gestureGuideBtn) {
-    gestureGuideBtn.addEventListener('click', () => {
-      showGestureGuide();
-    });
-  }
-
+  console.log('🚀 Computer Science Page Loaded');
+  
   // Scene Breakdown Collapse
   const collapseBtn = document.querySelector('.collapse-btn');
   const breakdownContent = document.getElementById('breakdown-content');
@@ -28,77 +24,194 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // TODO: Initialize animation canvas when backend is integrated
-  // const canvas = document.getElementById('preview-canvas');
-  // initializeAnimationCanvas(canvas);
+  // Generate Button Setup
+  const generateBtn = document.getElementById('generate-btn');
+  const topicInput = document.getElementById('topic-input');
+  
+  if (generateBtn && topicInput) {
+    generateBtn.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const topic = topicInput.value.trim();
+      
+      if (!topic) {
+        alert('Please enter a computer science topic');
+        return;
+      }
+      
+      try {
+        await generateContent(topic);
+      } catch (error) {
+        console.error('Generation failed:', error);
+      }
+    });
 
-  // TODO: Connect to gesture controller API
-  // connectGestureController('computer-science');
+    topicInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') generateBtn.click();
+    });
+  }
 });
 
-/**
- * Show gesture guide modal
- */
-function showGestureGuide() {
-  const content = createEl('div', {
-    className: 'gesture-guide-content'
-  });
+async function generateContent(topic) {
+  const generateBtn = document.getElementById('generate-btn');
+  const originalText = generateBtn ? generateBtn.textContent : 'Generate';
+  
+  try {
+    if (generateBtn) {
+      generateBtn.disabled = true;
+      generateBtn.textContent = 'Generating...';
+    }
+    
+    clearBoxes();
+    
+    const response = await fetch(`${API_BASE}/process`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        topic: topic,
+        subject: 'computer-science'
+      })
+    });
+    
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    
+    const data = await response.json();
+    
+    populateSummaryBox(data.summary || 'No summary available');
+    populateMCQBox(data.questions || 'No questions available');
+    
+    // Prioritize URL for more reliable loading
+    const audioUrl = data.audio_url || data.audio;
+    populateAudioBox(topic, null, audioUrl, data.audio_filename);
+    
+    if (data.video_path) {
+      pollAndDisplayVideo(data.video_path, topic);
+    }
+    
+  } catch (error) {
+    console.error('Error:', error);
+    alert(`Failed to generate content: ${error.message}`);
+  } finally {
+    if (generateBtn) {
+      generateBtn.disabled = false;
+      generateBtn.textContent = originalText;
+    }
+  }
+}
 
-  const guideHTML = `
-    <div class="gesture-guide">
-      <h3>Interactive Lab Gesture Controls</h3>
-      <p>Use hand gestures to control computer science visualizations:</p>
-      
-      <div class="gesture-item">
-        <div class="gesture-icon">👈</div>
-        <div class="gesture-info">
-          <strong>Left Hand</strong>
-          <p>Control angle or parameter A</p>
-        </div>
-      </div>
-      
-      <div class="gesture-item">
-        <div class="gesture-icon">👉</div>
-        <div class="gesture-info">
-          <strong>Right Hand</strong>
-          <p>Control velocity or parameter B</p>
-        </div>
-      </div>
-      
-      <div class="gesture-item">
-        <div class="gesture-icon">✊</div>
-        <div class="gesture-info">
-          <strong>Pinch Gesture</strong>
-          <p>Launch or trigger action</p>
-        </div>
-      </div>
-      
-      <div class="gesture-tip">
-        <small>💡 Tip: Ensure good lighting and keep hands visible to the camera</small>
-      </div>
+function populateAudioBox(topic, audioData, audioUrl, audioFilename) {
+  const audioBoxContent = document.getElementById('audio-box-content');
+  if (!audioBoxContent) return;
+  
+  audioBoxContent.innerHTML = `
+    <div id="audio-status" style="margin-bottom: 8px; padding: 8px; background: rgba(170, 102, 255, 0.1); border-radius: 4px; font-size: 14px; color: var(--cs);">
+      🎵 Preparing narration...
+    </div>
+    <div class="audio-player-container" style="display: none; width: 100%; margin-bottom: 8px;">
+      <audio id="cs-audio-player" controls style="width: 100%; height: 40px;">
+        Your browser does not support the audio element.
+      </audio>
     </div>
   `;
+  
+  const audioStatus = document.getElementById('audio-status');
+  const audioPlayer = document.getElementById('cs-audio-player');
+  const audioContainer = audioBoxContent.querySelector('.audio-player-container');
+  
+  const setAudio = (src) => {
+    audioPlayer.src = src;
+    audioContainer.style.display = 'block';
+    audioStatus.textContent = '✅ Audio Ready (Syncing with Video)';
+    audioStatus.style.color = '#00ff00';
+  };
 
-  content.innerHTML = guideHTML;
+  if (audioData) {
+    setAudio(audioData);
+  } else if (audioUrl) {
+    const fullUrl = audioUrl.startsWith('http') || audioUrl.startsWith('data:') 
+      ? audioUrl 
+      : `http://localhost:5000${audioUrl}`;
+    setAudio(fullUrl);
+  }
+}
 
-  showModal({
-    title: 'Gesture Guide',
-    content: content,
-    onClose: () => {
-      console.log('Gesture guide closed');
-    }
+function pollAndDisplayVideo(videoPath, topic) {
+  const previewCanvas = document.getElementById('preview-canvas');
+  if (!previewCanvas) return;
+  
+  previewCanvas.innerHTML = `<div style="text-align: center; color: var(--cs); padding: 40px;">🎬 Rendering animation...</div>`;
+  
+  const videoUrl = `http://localhost:5000${videoPath}`;
+  const interval = setInterval(async () => {
+    try {
+      const res = await fetch(videoUrl, { method: 'HEAD' });
+      if (res.ok) {
+        clearInterval(interval);
+        displaySyncedVideo(videoUrl);
+      }
+    } catch (e) {}
+  }, 2000);
+}
+
+function displaySyncedVideo(videoUrl) {
+  const previewCanvas = document.getElementById('preview-canvas');
+  const audioPlayer = document.getElementById('cs-audio-player');
+  
+  if (!previewCanvas) return;
+  
+  previewCanvas.innerHTML = `
+    <video id="cs-video-player" src="${videoUrl}" controls style="width: 100%; height: 100%; background: #000; border-radius: 8px;"></video>
+  `;
+  
+  const videoPlayer = document.getElementById('cs-video-player');
+  
+  if (videoPlayer && audioPlayer) {
+    videoPlayer.addEventListener('play', () => audioPlayer.play());
+    videoPlayer.addEventListener('pause', () => audioPlayer.pause());
+    videoPlayer.addEventListener('seeking', () => {
+      audioPlayer.currentTime = videoPlayer.currentTime;
+    });
+    videoPlayer.play().catch(() => {});
+  }
+}
+
+function populateSummaryBox(summary) {
+  const summaryBoxContent = document.getElementById('summary-box-content');
+  if (!summaryBoxContent) return;
+  
+  const escapedSummary = summary.replace(/\n/g, '<br>');
+  summaryBoxContent.innerHTML = `<div style="padding: 12px; color: #FFF; line-height: 1.6;">${escapedSummary}</div>`;
+}
+
+function populateMCQBox(questionsText) {
+  const mcqBoxContent = document.getElementById('mcq-box-content');
+  if (!mcqBoxContent) return;
+  
+  mcqBoxContent.innerHTML = '';
+  const blocks = questionsText.split(/\n(?=\d+\))/).filter(b => b.trim());
+  
+  blocks.forEach((block, i) => {
+    const lines = block.trim().split('\n');
+    const question = lines[0];
+    const options = lines.slice(1).filter(l => l.match(/^[A-D][\)\.]/i));
+    
+    const card = document.createElement('div');
+    card.className = 'mcq-question-card';
+    card.style.cssText = 'padding: 12px; background: rgba(0,0,0,0.2); border-left: 3px solid var(--cs); margin-bottom: 10px;';
+    card.innerHTML = `
+      <div style="font-weight: 600; margin-bottom: 8px;">${question}</div>
+      ${options.map(opt => `<div class="mcq-option" style="padding: 6px 12px; background: rgba(255,255,255,0.05); margin: 4px 0; cursor: pointer; border-radius: 4px;">${opt}</div>`).join('')}
+    `;
+    mcqBoxContent.appendChild(card);
   });
 }
 
-// TODO: Initialize animation canvas
-// function initializeAnimationCanvas(canvas) {
-//   // This will be integrated with the backend animation engine
-//   // Example: const engine = new CSAnimationEngine(canvas);
-// }
-
-// TODO: Connect to gesture controller
-// async function connectGestureController(subject) {
-//   // This will connect to the backend gesture API
-//   // Example: const controller = await GestureController.connect(subject);
-// }
-
+function clearBoxes() {
+  ['audio-box-content', 'summary-box-content', 'mcq-box-content'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = '<p class="box-placeholder">Processing...</p>';
+  });
+  const previewCanvas = document.getElementById('preview-canvas');
+  if (previewCanvas) {
+    previewCanvas.innerHTML = `<div class="canvas-placeholder"><p>Animation canvas will appear here</p></div>`;
+  }
+}

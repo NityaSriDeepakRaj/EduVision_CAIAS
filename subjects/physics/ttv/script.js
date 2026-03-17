@@ -66,30 +66,18 @@ async function generateAnimation(topic) {
     inputSection.style.display = 'none';
     previewSection.style.display = 'block';
     
-    // Display results (summary)
+    
+    // Display results
     displayResults(data);
     
-    // IMMEDIATELY play audio automatically after generation
-    // User just clicked button, so autoplay should work
-    playAudioAutomatically(topic);
-    
-    // Video is already being rendered by backend automatically!
-    // Just show the modal and poll for the video
-    const videoPath = data.video_path || `/api/tta/video/${topic.replace(/[^A-Za-z0-9_]/g, '_')}`;
-    showVideoModalAndPoll(topic, videoPath);
+    // Start rendering video
+    await renderVideo(data.manim_code, topic);
     
     // Hide loading
     loadingOverlay.style.display = 'none';
     
     // Scroll to preview
     previewSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    
-    // Parse and display quiz after a delay (to show after animation)
-    setTimeout(() => {
-      parseAndDisplayQuiz(data.questions);
-      quizSection.style.display = 'block';
-      quizSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 2000);
     
   } catch (error) {
     console.error('Error generating animation:', error);
@@ -98,151 +86,68 @@ async function generateAnimation(topic) {
   }
 }
 
-function playAudioAutomatically(topic) {
-  // Generate the expected filename from topic (same as backend does)
-  const safeTopic = topic.replace(/[^A-Za-z0-9_]/g, '_');
-  const audioFilename = `${safeTopic}.mp3`;
-  const audioUrl = `http://localhost:5000/temp_audio/${audioFilename}`;
+async function renderVideo(manimCode, topic) {
+  const videoElement = document.getElementById('animation-video');
+  const videoPlaceholder = document.getElementById('video-placeholder');
   
-  console.log('🎵🎵🎵 Playing audio automatically:', audioUrl);
-  
-  // Get the audio player element
-  const audioPlayer = document.getElementById('audio-player');
-  if (!audioPlayer) {
-    console.error('❌ Audio player element not found!');
+  if (!manimCode || manimCode.startsWith('# Error')) {
+    if (videoPlaceholder) {
+        videoPlaceholder.innerHTML = '<p>⚠️ Manim code not available. Please try again.</p>';
+    }
     return;
   }
   
-  // Wait a moment for file to be fully written (backend just created it)
-  setTimeout(() => {
-    // Set the source
-    audioPlayer.src = audioUrl;
-    audioPlayer.volume = 1.0;
+  // Start rendering
+  try {
+    const response = await fetch(`${API_BASE}/render-video`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        manim_code: manimCode,
+        topic: topic
+      })
+    });
     
-    // Function to play audio - called multiple times to ensure it plays
-    const playAudio = () => {
-      try {
-        const playPromise = audioPlayer.play();
-        if (playPromise !== undefined) {
-          playPromise
-            .then(() => {
-              console.log('✅✅✅✅✅ AUDIO IS NOW PLAYING AUTOMATICALLY!');
-            })
-            .catch(err => {
-              console.log('⚠️ Play attempt:', err.name);
-            });
+    if (response.ok) {
+      const data = await response.json();
+      const videoPath = data.video_path;
+      
+      // Show rendering message
+      if (videoPlaceholder) {
+        videoPlaceholder.innerHTML = '<p>🎬 Rendering animation video...</p><p style="font-size: 0.9em; margin-top: 0.5rem; opacity: 0.7;">This may take a few minutes. The video will appear here when ready.</p>';
+      }
+      
+      // Poll for video availability
+      const pollInterval = setInterval(async () => {
+        try {
+          const videoResponse = await fetch(`http://localhost:5000${videoPath}`);
+          if (videoResponse.ok) {
+            // Video is ready
+            clearInterval(pollInterval);
+            if(videoPlaceholder) videoPlaceholder.style.display = 'none';
+            if(videoElement) {
+                videoElement.src = `http://localhost:5000${videoPath}`;
+                videoElement.style.display = 'block';
+                videoElement.load();
+            }
+          }
+        } catch (error) {
+          // Video not ready yet, continue polling
         }
-      } catch (err) {
-        console.log('⚠️ Play error:', err);
-      }
-    };
-    
-    // Set up event listeners for when audio is ready
-    const handleCanPlay = () => {
-      console.log('✅ Audio ready - playing now!');
-      playAudio();
-    };
-    
-    audioPlayer.addEventListener('canplay', handleCanPlay, { once: true });
-    
-    audioPlayer.addEventListener('canplaythrough', () => {
-      console.log('✅ Audio can play through - playing now!');
-      playAudio();
-    }, { once: true });
-    
-    audioPlayer.addEventListener('loadeddata', () => {
-      console.log('✅ Audio data loaded - playing now!');
-      playAudio();
-    }, { once: true });
-    
-    // Load the audio (this triggers the events)
-    audioPlayer.load();
-    
-    // Try playing immediately (user just clicked, so autoplay should work)
-    playAudio();
-    
-    // Retry attempts - user interaction context is still valid
-    setTimeout(playAudio, 500);
-    setTimeout(playAudio, 1000);
-    setTimeout(playAudio, 2000);
-  }, 800); // Wait 800ms for file to be fully written
-}
-
-function showVideoModalAndPoll(topic, videoPath) {
-  // Create video modal content
-  const videoContainer = document.createElement('div');
-  videoContainer.className = 'video-modal-container';
-  videoContainer.innerHTML = `
-    <video id="animation-video" controls autoplay style="display: none;">
-      Your browser does not support the video tag.
-    </video>
-    <div class="video-placeholder" id="video-placeholder">
-      <p>🎬 Rendering animation video...</p>
-      <p style="font-size: 0.9em; margin-top: 0.5rem; opacity: 0.7;">Video is being rendered automatically. This may take a few minutes. The video will appear here when ready.</p>
-      <div class="render-progress">
-        <div class="progress-bar"></div>
-      </div>
-    </div>
-  `;
-  
-  // Show modal immediately
-  videoModal = showModal({
-    title: `Animation: ${topic}`,
-    content: videoContainer,
-    className: 'video-modal',
-    onClose: () => {
-      videoModal = null;
-      // Pause video when modal closes
-      const video = document.getElementById('animation-video');
-      if (video) {
-        video.pause();
-      }
-    }
-  });
-  
-  console.log('✅ Video modal opened, polling for video at:', videoPath);
-  
-  // Get video elements from modal
-  const modalVideo = videoContainer.querySelector('#animation-video');
-  const modalPlaceholder = videoContainer.querySelector('#video-placeholder');
-  
-  // Poll for video availability (backend is already rendering!)
-  let pollCount = 0;
-  const pollInterval = setInterval(async () => {
-    pollCount++;
-    try {
-      const videoResponse = await fetch(`http://localhost:5000${videoPath}`);
-      if (videoResponse.ok) {
-        // Video is ready!
+      }, 3000); // Poll every 3 seconds
+      
+      // Stop polling after 5 minutes
+      setTimeout(() => {
         clearInterval(pollInterval);
-        modalPlaceholder.style.display = 'none';
-        modalVideo.src = `http://localhost:5000${videoPath}`;
-        modalVideo.style.display = 'block';
-        modalVideo.load();
-        modalVideo.play().catch(err => {
-          console.log('Video autoplay prevented:', err);
-        });
-        console.log(`✅✅✅ Video loaded successfully after ${pollCount} polls!`);
-      } else {
-        if (pollCount % 10 === 0) { // Log every 10 polls to avoid spam
-          console.log(`Poll ${pollCount}: Video not ready yet (${videoResponse.status}) - still rendering...`);
+        if (videoPlaceholder && videoPlaceholder.style.display !== 'none') {
+          videoPlaceholder.innerHTML = '<p>⏳ Video is still rendering...</p><p style="font-size: 0.9em; margin-top: 0.5rem; opacity: 0.7;">Check the backend console for progress. The page will auto-update when ready.</p>';
         }
-      }
-    } catch (error) {
-      // Video not ready yet, continue polling
-      if (pollCount % 10 === 0) {
-        console.log(`Poll ${pollCount}: Video not ready yet, continuing...`);
-      }
+      }, 300000); // 5 minutes
     }
-  }, 3000); // Poll every 3 seconds
-  
-  // Stop polling after 10 minutes
-  setTimeout(() => {
-    clearInterval(pollInterval);
-    if (modalPlaceholder && modalPlaceholder.style.display !== 'none') {
-      modalPlaceholder.innerHTML = '<p>⏳ Video is still rendering...</p><p style="font-size: 0.9em; margin-top: 0.5rem; opacity: 0.7;">Check the backend console for progress. The page will auto-update when ready.</p>';
-    }
-  }, 600000); // 10 minutes
+  } catch (error) {
+    console.error('Error rendering video:', error);
+    if(videoPlaceholder) videoPlaceholder.innerHTML = '<p>⚠️ Could not start video rendering. Check backend logs.</p>';
+  }
 }
 
 function displayResults(data) {
@@ -251,6 +156,15 @@ function displayResults(data) {
   // Display summary
   const summaryContent = document.getElementById('summary-content');
   summaryContent.textContent = data.summary || 'No summary available';
+  
+  // Display audio if available
+  const audioPlayer = document.getElementById('audio-player');
+  if (audioPlayer && data.audio) {
+    audioPlayer.src = data.audio;
+    audioPlayer.style.display = 'block';
+  } else if (audioPlayer) {
+    audioPlayer.style.display = 'none';
+  }
 }
 
 function parseAndDisplayQuiz(questionsText) {

@@ -93,7 +93,9 @@ async function renderVideo(manimCode, topic) {
   const videoPlaceholder = document.getElementById('video-placeholder');
   
   if (!manimCode || manimCode.startsWith('# Error')) {
-    videoPlaceholder.innerHTML = '<p>⚠️ Manim code not available. Please try again.</p>';
+    if (videoPlaceholder) {
+        videoPlaceholder.innerHTML = '<p>⚠️ Manim code not available. Please try again.</p>';
+    }
     return;
   }
   
@@ -122,10 +124,12 @@ async function renderVideo(manimCode, topic) {
           if (videoResponse.ok) {
             // Video is ready
             clearInterval(pollInterval);
-            videoPlaceholder.style.display = 'none';
-            videoElement.src = `http://localhost:5000${videoPath}`;
-            videoElement.style.display = 'block';
-            videoElement.load();
+            if(videoPlaceholder) videoPlaceholder.style.display = 'none';
+            if(videoElement) {
+                videoElement.src = `http://localhost:5000${videoPath}`;
+                videoElement.style.display = 'block';
+                videoElement.load();
+            }
           }
         } catch (error) {
           // Video not ready yet, continue polling
@@ -135,14 +139,14 @@ async function renderVideo(manimCode, topic) {
       // Stop polling after 5 minutes
       setTimeout(() => {
         clearInterval(pollInterval);
-        if (videoPlaceholder.style.display !== 'none') {
+        if (videoPlaceholder && videoPlaceholder.style.display !== 'none') {
           videoPlaceholder.innerHTML = '<p>⏳ Video is still rendering...</p><p style="font-size: 0.9em; margin-top: 0.5rem; opacity: 0.7;">Check the backend console for progress. The page will auto-update when ready.</p>';
         }
       }, 300000); // 5 minutes
     }
   } catch (error) {
     console.error('Error rendering video:', error);
-    videoPlaceholder.innerHTML = '<p>⚠️ Could not start video rendering. Check backend logs.</p>';
+    if(videoPlaceholder) videoPlaceholder.innerHTML = '<p>⚠️ Could not start video rendering. Check backend logs.</p>';
   }
 }
 
@@ -155,10 +159,10 @@ function displayResults(data) {
   
   // Display audio if available
   const audioPlayer = document.getElementById('audio-player');
-  if (data.audio) {
+  if (audioPlayer && data.audio) {
     audioPlayer.src = data.audio;
     audioPlayer.style.display = 'block';
-  } else {
+  } else if (audioPlayer) {
     audioPlayer.style.display = 'none';
   }
 }

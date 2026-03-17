@@ -3,10 +3,10 @@ EduVision Physics Backend Server
 Flask server that exposes physics simulators as web APIs
 """
 
-from flask import Flask, jsonify, request, Response, send_file
-from flask_cors import CORS
-import cv2
-import numpy as np
+from flask import Flask, jsonify, request, Response, send_file, send_from_directory # type: ignore
+from flask_cors import CORS # type: ignore
+import cv2 # type: ignore
+import numpy as np # type: ignore
 import base64
 import json
 import time
@@ -22,6 +22,18 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # We'll create web-friendly versions of the simulators
 app = Flask(__name__)
 CORS(app)  # Enable CORS for frontend
+
+@app.route('/temp_audio/<path:filename>')
+def serve_audio(filename):
+    return send_from_directory(os.path.join(os.getcwd(), 'temp_audio'), filename)
+
+@app.route('/media/<path:filename>')
+def serve_media(filename):
+    return send_from_directory(os.path.join(os.getcwd(), 'media'), filename)
+
+@app.route('/temp_manim/<path:filename>')
+def serve_temp_manim(filename):
+    return send_from_directory(os.path.join(os.getcwd(), 'temp_manim'), filename)
 
 # Global state for active simulators
 active_simulators = {}
@@ -624,13 +636,13 @@ def start_simulator(simulator_id):
     
     with simulator_lock:
         if simulator_id == 'projectile':
-            active_simulators[session_id] = WebProjectileSimulator()
+            active_simulators[session_id] = WebProjectileSimulator() # type: ignore
         elif simulator_id == 'optics':
-            active_simulators[session_id] = WebOpticsSimulator()
+            active_simulators[session_id] = WebOpticsSimulator() # type: ignore
         elif simulator_id == 'wave':
-            active_simulators[session_id] = WebWaveSimulator()
+            active_simulators[session_id] = WebWaveSimulator() # type: ignore
         elif simulator_id == 'rotational':
-            active_simulators[session_id] = WebRotationalSimulator()
+            active_simulators[session_id] = WebRotationalSimulator() # type: ignore
         else:
             return jsonify({'error': 'Unknown simulator'}), 400
     
@@ -643,7 +655,7 @@ def start_maths_simulator(simulator_id):
     
     with simulator_lock:
         if simulator_id == 'trig':
-            active_simulators[session_id] = WebTrigSimulator()
+            active_simulators[session_id] = WebTrigSimulator() # type: ignore
         else:
             return jsonify({'error': 'Unknown simulator'}), 400
     
@@ -747,7 +759,7 @@ def stop_simulator(simulator_id):
     
     with simulator_lock:
         if session_id in active_simulators:
-            del active_simulators[session_id]
+            del active_simulators[session_id] # type: ignore
             return jsonify({'status': 'stopped'})
         else:
             return jsonify({'error': 'Simulator not found'}), 404
@@ -759,7 +771,7 @@ def stop_maths_simulator(simulator_id):
     
     with simulator_lock:
         if session_id in active_simulators:
-            del active_simulators[session_id]
+            del active_simulators[session_id] # type: ignore
             return jsonify({'status': 'stopped'})
         else:
             return jsonify({'error': 'Simulator not found'}), 404
@@ -801,9 +813,9 @@ def process_gesture():
         
         # Process with MediaPipe Hands
         try:
-            import mediapipe as mp
-            mp_hands = mp.solutions.hands
-            mp_drawing = mp.solutions.drawing_utils
+            import mediapipe as mp # type: ignore
+            mp_hands = mp.solutions.hands # type: ignore
+            mp_drawing = mp.solutions.drawing_utils # type: ignore
             
             # Initialize MediaPipe Hands if not already done
             if not hasattr(process_gesture, 'hands'):
@@ -1394,8 +1406,7 @@ def tta_process():
             print(f"🎬🎬🎬 STARTING VIDEO RENDERING NOW - ONE GO!")
             safe_topic = re.sub(r'[^A-Za-z0-9_]', '_', topic)
             filename = safe_topic + ".py"
-            filepath = os.path.join('temp_manim', filename)
-            os.makedirs('temp_manim', exist_ok=True)
+            filepath = filename 
             
             # Save Manim code to file
             with open(filepath, 'w', encoding='utf-8') as f:
@@ -1410,7 +1421,7 @@ def tta_process():
                     abs_filepath = os.path.abspath(filepath)
                     python_cmd = sys.executable
                     filename_without_ext = os.path.splitext(os.path.basename(filepath))[0]
-                    cmd = f"{python_cmd} -m manim -pql {abs_filepath} AutoTeach"
+                    cmd = f"{python_cmd} -m manim -ql {abs_filepath} AutoTeach"
                     
                     print(f"🎬🎬🎬 RENDERING VIDEO NOW!")
                     print(f"📁 Working directory: {base_dir}")
@@ -1489,11 +1500,10 @@ def tta_process():
                     # Wait a bit more to ensure file is fully written
                     time.sleep(0.5)
                     
-                    # Start playback of the most recent/generated audio (background thread)
-                    try:
-                        play_most_recent_audio(specific_path=audio_filepath)
-                    except Exception as e:
-                        print(f"⚠️ Auto-play failed to start: {e}")
+                    # try:
+                    #     play_most_recent_audio(specific_path=audio_filepath)
+                    # except Exception as e:
+                    #     print(f"⚠️ Auto-play failed to start: {e}")
 
                     with open(audio_filepath, 'rb') as f:
                         audio_data = f.read()
@@ -1548,7 +1558,7 @@ if __name__ == '__main__':
 
     # Use Waitress WSGI server on Windows to avoid werkzeug reloader/select issues.
     try:
-        from waitress import serve
+        from waitress import serve # type: ignore
         # debug=False when running under waitress; threaded handling is internal to waitress
         serve(app, host='0.0.0.0', port=5000)
     except Exception as e:
