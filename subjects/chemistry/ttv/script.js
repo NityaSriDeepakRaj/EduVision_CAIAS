@@ -154,12 +154,20 @@ function displayResults(data) {
   summaryContent.textContent = data.summary || 'No summary available';
   
   // Display audio if available
+  const audioSection = document.getElementById('audio-section');
   const audioPlayer = document.getElementById('audio-player');
-  if (data.audio) {
+  if (audioSection && audioPlayer && data.audio) {
     audioPlayer.src = data.audio;
-    audioPlayer.style.display = 'block';
-  } else {
-    audioPlayer.style.display = 'none';
+    audioSection.style.display = 'block';
+  } else if (audioSection) {
+    audioSection.style.display = 'none';
+  }
+
+  // Display quiz immediately if questions are available
+  if (data.questions) {
+    parseAndDisplayQuiz(data.questions);
+    const quizSection = document.getElementById('quiz-section');
+    if (quizSection) quizSection.style.display = 'block';
   }
 }
 

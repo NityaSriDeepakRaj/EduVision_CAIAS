@@ -150,21 +150,65 @@ function populateMCQBox(questionsText) {
   if (!mcqBoxContent) return;
   
   mcqBoxContent.innerHTML = '';
-  const blocks = questionsText.split(/\n(?=\d+\))/).filter(b => b.trim());
+  if (!questionsText || questionsText.startsWith('Error')) {
+    mcqBoxContent.innerHTML = '<p>No questions available.</p>';
+    return;
+  }
+
+  const questionBlocks = questionsText.split(/\n(?=\d+\))/);
   
-  blocks.forEach((block, i) => {
-    const lines = block.trim().split('\n');
-    const question = lines[0];
-    const options = lines.slice(1).filter(l => l.match(/^[A-D][\)\.]/i));
+  questionBlocks.forEach((block, index) => {
+    if (!block.trim()) return;
+    const lines = block.trim().split('\n').filter(l => l.trim());
+    if (lines.length < 6) return;
+    
+    const questionMatch = lines[0].match(/^\d+\)\s*(.+)/);
+    if (!questionMatch) return;
+    const questionText = questionMatch[1];
+    
+    const options = [];
+    for (let i = 1; i < 5; i++) {
+        const optionMatch = lines[i]?.match(/^([A-D])\)\s*(.+)/);
+        if (optionMatch) options.push({ letter: optionMatch[1], text: optionMatch[2] });
+    }
+    
+    const answerMatch = lines.find(l => l.includes('Answer:'))?.match(/Answer:\s*([A-D])/i);
+    const correctAnswer = answerMatch ? answerMatch[1].toUpperCase() : null;
+    if (!correctAnswer || options.length < 4) return;
     
     const card = document.createElement('div');
     card.className = 'mcq-question-card';
-    card.style.cssText = 'padding: 12px; background: rgba(0,0,0,0.2); border-left: 3px solid var(--physics); margin-bottom: 10px;';
+    card.style.cssText = 'padding: 1rem; background: rgba(255,255,255,0.05); border-radius: 8px; margin-bottom: 1rem; border: 1px solid rgba(255,255,255,0.1);';
     card.innerHTML = `
-      <div style="font-weight: 600; margin-bottom: 8px;">${question}</div>
-      ${options.map(opt => `<div class="mcq-option" style="padding: 6px 12px; background: rgba(255,255,255,0.05); margin: 4px 0; cursor: pointer; border-radius: 4px;">${opt}</div>`).join('')}
+      <div style="font-weight: 600; margin-bottom: 1rem;">${index + 1}. ${questionText}</div>
+      <div style="display: grid; gap: 0.5rem;">
+        ${options.map(opt => `<button class="main-option-btn" data-letter="${opt.letter}" data-correct="${opt.letter === correctAnswer}" style="text-align: left; padding: 0.75rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; border: 1px solid rgba(255,255,255,0.1); color: #fff; cursor: pointer;">${opt.letter}) ${opt.text}</button>`).join('')}
+      </div>
+      <div class="feedback-${index}" style="margin-top: 1rem; font-weight: 600; display: none;"></div>
     `;
     mcqBoxContent.appendChild(card);
+    
+    const btns = card.querySelectorAll('.main-option-btn');
+    btns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const isCorrect = btn.dataset.correct === 'true';
+        const feedback = card.querySelector(`.feedback-${index}`);
+        btns.forEach(b => b.disabled = true);
+        if (isCorrect) {
+          btn.style.background = 'rgba(0, 255, 0, 0.2)';
+          btn.style.borderColor = '#00ff00';
+          feedback.textContent = '✅ Correct!';
+          feedback.style.color = '#00ff00';
+        } else {
+          btn.style.background = 'rgba(255, 0, 0, 0.2)';
+          btn.style.borderColor = '#ff0000';
+          btns.forEach(b => { if (b.dataset.correct === 'true') { b.style.background = 'rgba(0, 255, 0, 0.2)'; b.style.borderColor = '#00ff00'; } });
+          feedback.textContent = `❌ Incorrect. The correct answer is ${correctAnswer}.`;
+          feedback.style.color = '#ff0000';
+        }
+        feedback.style.display = 'block';
+      });
+    });
   });
 }
 

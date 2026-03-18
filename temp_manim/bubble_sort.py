@@ -2,98 +2,188 @@ from manim import *
 
 class AutoTeach(Scene):
     def construct(self):
-        # 1. Strong title
+        # -----------------------------
+        # 1. Title (2–3 sec)
+        # -----------------------------
         title = Text("Bubble Sort", font_size=72, color=YELLOW)
-        subtitle = Text("A gentle introduction", font_size=36).next_to(title, DOWN)
+        subtitle = Text("A gentle introduction", font_size=36, color=WHITE).next_to(title, DOWN)
         self.play(Write(title), FadeIn(subtitle))
         self.wait(2)
         self.play(FadeOut(title), FadeOut(subtitle))
-
-        # 2. Concept introduction
-        concept = Text("Repeatedly step through the list,", font_size=32).to_edge(UP)
-        concept2 = Text("swap adjacent out-of-order items.", font_size=32).next_to(concept, DOWN)
-        self.play(Write(concept), Write(concept2))
-        self.wait(2)
-        self.play(FadeOut(concept), FadeOut(concept2))
-
-        # 3. Step-by-step detailed animation
-        # Initial array
-        arr = [5, 3, 4, 1, 2]
-        squares = VGroup()
-        labels = VGroup()
-        for i, val in enumerate(arr):
-            sq = Square(side_length=1.0, color=WHITE).shift(RIGHT * (i - 2) * 1.3)
-            lbl = Text(str(val), font_size=36).move_to(sq.get_center())
-            squares.add(sq)
-            labels.add(lbl)
-        self.play(Create(squares), Create(labels))
-        self.wait(1)
-
-        # Helper to update array visually
-        def update_display(new_arr):
-            new_labels = VGroup()
-            for i, val in enumerate(new_arr):
-                lbl = Text(str(val), font_size=36).move_to(squares[i].get_center())
-                new_labels.add(lbl)
-            return new_labels
-
-        # Perform bubble sort passes
-        n = len(arr)
-        for pass_no in range(n - 1):
-            # Pass label
-            pass_text = Text(f"Pass {pass_no + 1}", font_size=28).to_edge(UP)
-            self.play(FadeIn(pass_text))
-            self.wait(0.5)
-
-            swapped = False
-            for i in range(n - pass_no - 1):
-                # Highlight comparison
-                self.play(squares[i].animate.set_color(YELLOW),
-                          squares[i + 1].animate.set_color(YELLOW))
-                self.wait(0.5)
-
-                if arr[i] > arr[i + 1]:
-                    # Highlight swap
-                    self.play(squares[i].animate.set_color(RED),
-                              squares[i + 1].animate.set_color(RED))
-                    self.wait(0.5)
-
-                    # Swap in array
-                    arr[i], arr[i + 1] = arr[i + 1], arr[i]
-                    swapped = True
-
-                    # Animate swap
-                    self.play(labels[i].animate.shift(RIGHT * 1.3),
-                              labels[i + 1].animate.shift(LEFT * 1.3))
-                    self.wait(0.5)
-
-                    # Update labels
-                    new_labels = update_display(arr)
-                    self.remove(labels)
-                    labels = new_labels
-                    self.add(labels)
-
-                # Reset colors
-                self.play(squares[i].animate.set_color(WHITE),
-                          squares[i + 1].animate.set_color(WHITE))
-
-            # Finalize pass
-            self.play(squares[n - pass_no - 1].animate.set_color(GREEN))
-            self.wait(0.5)
-            self.play(FadeOut(pass_text))
-
-            if not swapped:
-                break
-
-        # Finalize last element
-        self.play(squares[0].animate.set_color(GREEN))
         self.wait(0.5)
 
-        # 4. Final summary
-        summary = Text("Sorted!", font_size=48, color=GREEN).to_edge(DOWN)
+        # -----------------------------
+        # 2. Concept introduction
+        # -----------------------------
+        concept = Text("Bubble Sort repeatedly steps through the list,", font_size=30)
+        concept2 = Text("compares adjacent elements and swaps them if they are in the wrong order.",
+                        font_size=28).next_to(concept, DOWN)
+        concept_grp = VGroup(concept, concept2).to_edge(UP)
+        self.play(Write(concept_grp))
+        self.wait(2)
+
+        # -----------------------------
+        # 3. Visual array
+        # -----------------------------
+        array = [7, 3, 1, 4, 2]
+        colors = [RED, GREEN, BLUE, YELLOW, PURPLE]
+        squares = VGroup(*[
+            Square(side_length=1, color=WHITE).set_fill(colors[i], opacity=0.8)
+            for i in range(len(array))
+        ]).arrange(RIGHT, buff=0.2).shift(UP * 1.5)
+        numbers = VGroup(*[
+            Text(str(array[i]), font_size=36).move_to(squares[i].get_center())
+            for i in range(len(array))
+        ])
+        self.play(Create(squares), FadeIn(numbers))
+        self.wait(1)
+
+        # -----------------------------
+        # 4. Step-by-step animation
+        # -----------------------------
+        # Pass 1
+        self.play(Indicate(squares[0], scale_factor=1.2), Indicate(squares[1], scale_factor=1.2))
+        self.wait(1)
+        # 7 and 3 -> swap
+        self.play(
+            squares[0].animate.shift(RIGHT * 1.2),
+            squares[1].animate.shift(LEFT * 1.2),
+            numbers[0].animate.shift(RIGHT * 1.2),
+            numbers[1].animate.shift(LEFT * 1.2),
+        )
+        squares[0], squares[1] = squares[1], squares[0]
+        numbers[0], numbers[1] = numbers[1], numbers[0]
+        self.wait(1)
+
+        # 7 and 1 -> swap
+        self.play(Indicate(squares[1], scale_factor=1.2), Indicate(squares[2], scale_factor=1.2))
+        self.wait(1)
+        self.play(
+            squares[1].animate.shift(RIGHT * 1.2),
+            squares[2].animate.shift(LEFT * 1.2),
+            numbers[1].animate.shift(RIGHT * 1.2),
+            numbers[2].animate.shift(LEFT * 1.2),
+        )
+        squares[1], squares[2] = squares[2], squares[1]
+        numbers[1], numbers[2] = numbers[2], numbers[1]
+        self.wait(1)
+
+        # 7 and 4 -> swap
+        self.play(Indicate(squares[2], scale_factor=1.2), Indicate(squares[3], scale_factor=1.2))
+        self.wait(1)
+        self.play(
+            squares[2].animate.shift(RIGHT * 1.2),
+            squares[3].animate.shift(LEFT * 1.2),
+            numbers[2].animate.shift(RIGHT * 1.2),
+            numbers[3].animate.shift(LEFT * 1.2),
+        )
+        squares[2], squares[3] = squares[3], squares[2]
+        numbers[2], numbers[3] = numbers[3], numbers[2]
+        self.wait(1)
+
+        # 7 and 2 -> swap
+        self.play(Indicate(squares[3], scale_factor=1.2), Indicate(squares[4], scale_factor=1.2))
+        self.wait(1)
+        self.play(
+            squares[3].animate.shift(RIGHT * 1.2),
+            squares[4].animate.shift(LEFT * 1.2),
+            numbers[3].animate.shift(RIGHT * 1.2),
+            numbers[4].animate.shift(LEFT * 1.2),
+        )
+        squares[3], squares[4] = squares[4], squares[3]
+        numbers[3], numbers[4] = numbers[4], numbers[3]
+        self.wait(1)
+
+        # Highlight sorted element
+        self.play(squares[4].animate.set_fill(GRAY, opacity=0.8))
+        self.wait(1)
+
+        # Pass 2
+        self.play(Indicate(squares[0], scale_factor=1.2), Indicate(squares[1], scale_factor=1.2))
+        self.wait(1)
+        # 3 and 1 -> swap
+        self.play(
+            squares[0].animate.shift(RIGHT * 1.2),
+            squares[1].animate.shift(LEFT * 1.2),
+            numbers[0].animate.shift(RIGHT * 1.2),
+            numbers[1].animate.shift(LEFT * 1.2),
+        )
+        squares[0], squares[1] = squares[1], squares[0]
+        numbers[0], numbers[1] = numbers[1], numbers[0]
+        self.wait(1)
+
+        # 3 and 4 -> no swap
+        self.play(Indicate(squares[1], scale_factor=1.2), Indicate(squares[2], scale_factor=1.2))
+        self.wait(1)
+
+        # 4 and 2 -> swap
+        self.play(Indicate(squares[2], scale_factor=1.2), Indicate(squares[3], scale_factor=1.2))
+        self.wait(1)
+        self.play(
+            squares[2].animate.shift(RIGHT * 1.2),
+            squares[3].animate.shift(LEFT * 1.2),
+            numbers[2].animate.shift(RIGHT * 1.2),
+            numbers[3].animate.shift(LEFT * 1.2),
+        )
+        squares[2], squares[3] = squares[3], squares[2]
+        numbers[2], numbers[3] = numbers[3], numbers[2]
+        self.wait(1)
+
+        # Highlight sorted elements
+        self.play(
+            squares[3].animate.set_fill(GRAY, opacity=0.8),
+            squares[4].animate.set_fill(GRAY, opacity=0.8)
+        )
+        self.wait(1)
+
+        # Pass 3
+        self.play(Indicate(squares[0], scale_factor=1.2), Indicate(squares[1], scale_factor=1.2))
+        self.wait(1)
+        # 1 and 3 -> no swap
+        self.wait(1)
+
+        # 3 and 2 -> swap
+        self.play(Indicate(squares[1], scale_factor=1.2), Indicate(squares[2], scale_factor=1.2))
+        self.wait(1)
+        self.play(
+            squares[1].animate.shift(RIGHT * 1.2),
+            squares[2].animate.shift(LEFT * 1.2),
+            numbers[1].animate.shift(RIGHT * 1.2),
+            numbers[2].animate.shift(LEFT * 1.2),
+        )
+        squares[1], squares[2] = squares[2], squares[1]
+        numbers[1], numbers[2] = numbers[2], numbers[1]
+        self.wait(1)
+
+        # Highlight sorted elements
+        self.play(
+            squares[2].animate.set_fill(GRAY, opacity=0.8),
+            squares[3].animate.set_fill(GRAY, opacity=0.8),
+            squares[4].animate.set_fill(GRAY, opacity=0.8)
+        )
+        self.wait(1)
+
+        # Pass 4
+        self.play(Indicate(squares[0], scale_factor=1.2), Indicate(squares[1], scale_factor=1.2))
+        self.wait(1)
+        # 1 and 2 -> no swap
+        self.wait(1)
+
+        # All sorted
+        self.play(
+            squares[0].animate.set_fill(GRAY, opacity=0.8),
+            squares[1].animate.set_fill(GRAY, opacity=0.8)
+        )
+        self.wait(1)
+
+        # -----------------------------
+        # 5. Final summary
+        # -----------------------------
+        summary = Text("Sorted!", font_size=48, color=GREEN)
+        summary.next_to(squares, DOWN, buff=1)
         self.play(Write(summary))
         self.wait(2)
 
         # Fade out everything
-        self.play(FadeOut(squares), FadeOut(labels), FadeOut(summary))
-        self.wait(1)
+        self.play(FadeOut(*self.mobjects))
+        self.wait(0.5)

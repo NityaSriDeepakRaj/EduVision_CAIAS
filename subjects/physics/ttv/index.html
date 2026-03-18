@@ -38,31 +38,37 @@
       </div>
     </section>
 
-    <!-- Animation Preview Section -->
+    <!-- Animation Preview and Summary Section -->
     <section class="preview-section" id="preview-section" style="display: none;">
-      <!-- Animation Video Panel -->
-      <div class="video-panel">
-        <div class="video-container">
-          <div id="video-placeholder" class="video-placeholder"></div>
-          <video id="animation-video" class="animation-video" controls autoplay style="display: none;">
-            Your browser does not support the video tag.
-          </video>
+      <div class="preview-container">
+        <!-- Animation Video Panel -->
+        <div class="video-panel">
+          <h2>Animation Preview</h2>
+          <div class="video-container">
+            <div id="video-placeholder" class="video-placeholder"></div>
+            <video id="animation-video" class="animation-video" controls autoplay>
+              Your browser does not support the video tag.
+            </video>
+          </div>
         </div>
-      </div>
 
-      <!-- Summary Panel -->
-      <div class="summary-panel">
-        <h2>Summary</h2>
-        <div class="summary-content" id="summary-content"></div>
+        <!-- Topic Summary Panel -->
+        <div class="summary-panel">
+          <h2>Topic Summary</h2>
+          <div class="summary-content" id="summary-content"></div>
+        </div>
       </div>
     </section>
 
-    <!-- Hidden audio player for background playback -->
-    <audio id="audio-player" autoplay preload="auto" style="display: none;"></audio>
+    <!-- Audio Summary Section -->
+    <section class="audio-section" id="audio-section" style="display: none;">
+      <h2>Audio Summary</h2>
+      <audio id="audio-player" controls preload="auto" style="width: 100%; margin-top: 1rem;"></audio>
+    </section>
 
-    <!-- Quiz Section -->
+    <!-- Interactive Quiz Section -->
     <section class="quiz-section" id="quiz-section" style="display: none;">
-      <h2>Test Your Understanding</h2>
+      <h2>Interactive Quiz</h2>
       <div class="quiz-container" id="quiz-container">
         <!-- MCQ questions will be rendered here -->
       </div>

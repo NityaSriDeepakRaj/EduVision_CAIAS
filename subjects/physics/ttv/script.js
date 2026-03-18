@@ -32,6 +32,14 @@ document.addEventListener('DOMContentLoaded', () => {
       generateBtn.click();
     }
   });
+
+  // Handle topic from query parameter (for redirects from landing page)
+  const urlParams = new URLSearchParams(window.location.search);
+  const quickTopic = urlParams.get('topic');
+  if (quickTopic) {
+    topicInput.value = quickTopic;
+    generateAnimation(quickTopic);
+  }
 });
 
 async function generateAnimation(topic) {
@@ -70,14 +78,18 @@ async function generateAnimation(topic) {
     // Display results
     displayResults(data);
     
-    // Start rendering video
-    await renderVideo(data.manim_code, topic);
-    
-    // Hide loading
+    // Hide loading immediately so user sees the summary/audio/quiz
     loadingOverlay.style.display = 'none';
+    
+    // Start rendering video in the background (don't await)
+    renderVideo(data.manim_code, topic).catch(err => {
+        console.error('Initial video render trigger failed:', err);
+    });
     
     // Scroll to preview
     previewSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    
+    console.log('✅ Physics TTV: content generation complete.');
     
   } catch (error) {
     console.error('Error generating animation:', error);
@@ -158,12 +170,20 @@ function displayResults(data) {
   summaryContent.textContent = data.summary || 'No summary available';
   
   // Display audio if available
+  const audioSection = document.getElementById('audio-section');
   const audioPlayer = document.getElementById('audio-player');
-  if (audioPlayer && data.audio) {
+  if (audioSection && audioPlayer && data.audio) {
     audioPlayer.src = data.audio;
-    audioPlayer.style.display = 'block';
-  } else if (audioPlayer) {
-    audioPlayer.style.display = 'none';
+    audioSection.style.display = 'block';
+  } else if (audioSection) {
+    audioSection.style.display = 'none';
+  }
+
+  // Display quiz
+  if (data.questions) {
+    parseAndDisplayQuiz(data.questions);
+    const quizSection = document.getElementById('quiz-section');
+    if (quizSection) quizSection.style.display = 'block';
   }
 }
 

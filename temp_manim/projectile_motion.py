@@ -2,74 +2,124 @@ from manim import *
 
 class AutoTeach(Scene):
     def construct(self):
-        # 1) Title
-        title = Text("Projectile Motion", font_size=72).to_edge(UP)
-        subtitle = Text("Motion under gravity", font_size=36).next_to(title, DOWN)
+        # -----------------------------
+        # 1. STRONG TITLE (2–3 s)
+        # -----------------------------
+        title = Text("Projectile Motion", font_size=72, color=YELLOW)
+        subtitle = Text("Motion in Two Dimensions", font_size=36, color=WHITE).next_to(title, DOWN)
         self.play(Write(title), FadeIn(subtitle))
         self.wait(2)
         self.play(FadeOut(title), FadeOut(subtitle))
 
-        # 2) Concept introduction
-        concept = Text("A projectile follows a curved path called a parabola", font_size=36).to_edge(UP)
-        self.play(Write(concept))
+        # -----------------------------
+        # 2. CONCEPT INTRO (simple)
+        # -----------------------------
+        intro = Text("A projectile moves under gravity with constant horizontal velocity", font_size=30)
+        intro.to_edge(UP)
+        self.play(Write(intro))
         self.wait(2)
 
-        # 3) Step-by-step animation
+        # -----------------------------
+        # 3. STEP-BY-STEP DETAILED ANIMATION
+        # -----------------------------
         # Axes
         axes = Axes(
             x_range=[0, 10, 1],
             y_range=[0, 5, 1],
-            axis_config={"include_numbers": True, "tip_width": 0.2, "tip_height": 0.2},
-        ).scale(0.8).to_edge(DOWN, buff=1.2)
-        axes_labels = axes.get_axis_labels(x_label="x", y_label="y")
-        self.play(Create(axes), Write(axes_labels))
+            x_length=10,
+            y_length=5,
+            axis_config={"include_numbers": False}
+        ).shift(DOWN * 0.5)
+        x_label = MathTex("x").next_to(axes.x_axis, RIGHT)
+        y_label = MathTex("y").next_to(axes.y_axis, UP)
+        self.play(Create(axes), Write(x_label), Write(y_label))
         self.wait(1)
 
-        # Initial velocity vector
-        v0_vec = Arrow(start=axes.c2p(0, 0), end=axes.c2p(3, 3), buff=0, color=YELLOW)
-        v0_label = MathTex(r"\vec{v}_0", font_size=36).next_to(v0_vec.get_end(), UP)
-        self.play(Create(v0_vec), Write(v0_label))
-        self.wait(1)
+        # Initial values
+        v0 = 5
+        angle = 50 * DEGREES
+        g = 9.8
+        t_max = 2 * v0 * np.sin(angle) / g
+        t_step = 0.2
+        times = np.arange(0, t_max + t_step, t_step)
 
-        # Horizontal and vertical components
-        v0_x = Arrow(start=axes.c2p(0, 0), end=axes.c2p(3, 0), buff=0, color=BLUE)
-        v0_y = Arrow(start=axes.c2p(3, 0), end=axes.c2p(3, 3), buff=0, color=GREEN)
-        v0_x_label = MathTex(r"v_{0x}", font_size=32, color=BLUE).next_to(v0_x, DOWN)
-        v0_y_label = MathTex(r"v_{0y}", font_size=32, color=GREEN).next_to(v0_y, RIGHT)
-        self.play(Create(v0_x), Create(v0_y), Write(v0_x_label), Write(v0_y_label))
-        self.wait(1)
-
-        # Fade components
-        self.play(FadeOut(v0_x), FadeOut(v0_y), FadeOut(v0_x_label), FadeOut(v0_y_label))
-        self.wait(1)
-
-        # Trajectory path
-        path_func = lambda t: axes.c2p(3 * t, 3 * t - 0.5 * 9.8 * t ** 2)
+        # Path
         path = VMobject()
-        path.set_points_smoothly([path_func(t) for t in np.linspace(0, 1.2, 100)])
-        path.set_color(PURPLE)
-        self.play(Create(path))
+        path.set_stroke(color=BLUE, width=3)
+        path_points = [
+            axes.coords_to_point(
+                v0 * t * np.cos(angle),
+                v0 * t * np.sin(angle) - 0.5 * g * t**2
+            )
+            for t in times
+        ]
+        path.set_points_as_corners(path_points)
+        self.play(Create(path), run_time=3)
         self.wait(1)
 
-        # Moving projectile dot
-        dot = Dot(color=RED).move_to(axes.c2p(0, 0))
-        self.add(dot)
-        self.wait(1)
-        for t in np.linspace(0, 1.2, 60):
-            self.play(dot.animate.move_to(path_func(t)), run_time=0.05)
+        # Projectile dot
+        dot = Dot(point=path_points[0], color=RED)
+        self.play(FadeIn(dot))
+
+        # Velocity vectors
+        def get_velocity_vector(t):
+            vx = v0 * np.cos(angle)
+            vy = v0 * np.sin(angle) - g * t
+            vec = Arrow(
+                start=axes.coords_to_point(
+                    v0 * t * np.cos(angle),
+                    v0 * t * np.sin(angle) - 0.5 * g * t**2
+                ),
+                end=axes.coords_to_point(
+                    v0 * t * np.cos(angle) + vx,
+                    v0 * t * np.sin(angle) - 0.5 * g * t**2 + vy
+                ),
+                buff=0,
+                color=GREEN
+            )
+            return vec
+
+        # Animate dot along path with velocity vectors
+        for i, t in enumerate(times[:-1]):
+            next_point = path_points[i + 1]
+            vec = get_velocity_vector(t)
+            self.play(
+                dot.animate.move_to(next_point),
+                Create(vec),
+                run_time=0.2
+            )
+            if i > 0:
+                self.remove(prev_vec)
+            prev_vec = vec
+        self.remove(prev_vec)
         self.wait(1)
 
-        # Remove trajectory and dot
-        self.play(FadeOut(path), FadeOut(dot))
+        # Highlight horizontal and vertical motion
+        h_line = DashedLine(
+            start=axes.coords_to_point(0, 0),
+            end=axes.coords_to_point(v0 * t_max * np.cos(angle), 0),
+            color=YELLOW
+        )
+        v_line = DashedLine(
+            start=axes.coords_to_point(v0 * t_max * np.cos(angle) / 2, 0),
+            end=axes.coords_to_point(v0 * t_max * np.cos(angle) / 2, v0 * np.sin(angle)**2 / (2 * g)),
+            color=ORANGE
+        )
+        self.play(Create(h_line), Create(v_line))
+        self.wait(2)
 
-        # 4) Final summary
+        # -----------------------------
+        # 4. FINAL SUMMARY
+        # -----------------------------
         summary = VGroup(
-            Text("Key takeaways:", font_size=40),
-            Text("• Horizontal velocity stays constant", font_size=32),
-            Text("• Vertical velocity changes with gravity", font_size=32),
-            Text("• Path is a parabola", font_size=32),
-        ).arrange(DOWN, aligned_edge=LEFT).to_edge(UP)
+            Text("Horizontal velocity: constant", font_size=28, color=YELLOW),
+            Text("Vertical velocity: changes with gravity", font_size=28, color=ORANGE),
+            Text("Path is a parabola", font_size=28, color=BLUE)
+        ).arrange(DOWN, aligned_edge=LEFT).to_edge(DOWN)
         self.play(Write(summary))
-        self.wait(4)
+        self.wait(3)
 
-        self.play(FadeOut(summary), FadeOut(concept), FadeOut(axes), FadeOut(axes_labels), FadeOut(v0_vec), FadeOut(v0_label))
+        # Fade out everything
+        self.play(FadeOut(summary), FadeOut(intro), FadeOut(axes), FadeOut(x_label), FadeOut(y_label),
+                  FadeOut(path), FadeOut(dot), FadeOut(h_line), FadeOut(v_line))
+        self.wait(1)

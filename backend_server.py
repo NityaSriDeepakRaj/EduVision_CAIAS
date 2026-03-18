@@ -12,6 +12,11 @@ import json
 import time
 import threading
 import math
+try:
+    import pygame # type: ignore
+except ImportError:
+    pass
+
 from io import BytesIO
 
 # Import simulators (we'll adapt them for web use)
@@ -35,9 +40,14 @@ def serve_media(filename):
 def serve_temp_manim(filename):
     return send_from_directory(os.path.join(os.getcwd(), 'temp_manim'), filename)
 
+
 # Global state for active simulators
 active_simulators = {}
 simulator_lock = threading.Lock()
+
+# TTA Rendering management
+rendering_lock = threading.Lock()
+active_render_tasks = set()
 
 # ==================== Simulator Classes (Web-Adapted) ====================
 
@@ -58,10 +68,9 @@ class WebProjectileSimulator:
         self.max_dt = 0.05
         self.x_meters_visible = 20.0
         self.y_meters_visible = 10.0
-        
     def launch(self, velocity, angle_deg):
         import math
-        angle_rad = math.radians(angle_deg)
+        angle_rad = math.radians(float(angle_deg))
         vx = float(velocity) * math.cos(angle_rad)
         vy = float(velocity) * math.sin(angle_rad)
         self.projectiles.append({
@@ -289,7 +298,7 @@ class WebWaveSimulator:
             arg = omega * (self.t - (r / self.c))
             att = 1.0 / (1.0 + r * self.decay)
             contrib = float(s['amp']) * att * np.sin(arg)
-            field += contrib.astype(np.float32)
+            field += contrib # Broadcasting handles array/scalar correctly
         
         # Render to color map
         vmax = max(0.5, np.max(np.abs(field)))
@@ -370,7 +379,6 @@ class WebTrigSimulator:
         return d * math.pi / 180.0
     
     def compute_trig(self, fn, x_rad):
-        import numpy as np
         if fn == "sin":
             y = np.sin(x_rad)
         elif fn == "cos":
@@ -390,7 +398,6 @@ class WebTrigSimulator:
     
     def update(self):
         import math
-        import numpy as np
         
         canvas = np.zeros((self.height, self.width, 3), dtype=np.uint8)
         canvas[:] = (13, 13, 13)  # Dark background
@@ -422,9 +429,9 @@ class WebTrigSimulator:
         
         # Map y value to pixel y coordinates
         def y_to_pixel(y_val):
-            t = (y_val + self.y_clip) / (2 * self.y_clip) if self.y_clip > 0 else 0.5
-            t = max(0, min(1, t))
-            return int(graph_y + (1 - t) * graph_h)
+            t = (float(y_val) + float(self.y_clip)) / (2.0 * float(self.y_clip)) if self.y_clip > 0 else 0.5
+            t = max(0.0, min(1.0, float(t)))
+            return int(graph_y + (1.0 - t) * graph_h)
         
         # Draw grid if enabled
         if self.show_grid:
@@ -456,7 +463,7 @@ class WebTrigSimulator:
         current_x = []
         current_y = []
         
-        for xi, yi, br in zip(x_degs, y_vals, break_mask):
+        for xi, yi, br in zip(x_degs, y_vals, break_mask): # type: ignore
             if br:
                 if current_x:
                     segments_x.append(np.array(current_x))
@@ -497,7 +504,7 @@ class WebTrigSimulator:
             
             # Draw point marker
             y_sel, ok = self.compute_trig(self.func, np.array([self.deg2rad(x_sel)]))
-            y_point = y_sel[0] if ok[0] and np.isfinite(y_sel[0]) and abs(y_sel[0]) <= self.y_clip else None
+            y_point = y_sel[0] if ok[0] and np.isfinite(y_sel[0]) and abs(y_sel[0]) <= self.y_clip else None # type: ignore
             
             if y_point is not None:
                 y_sel_px = y_to_pixel(y_point)
@@ -656,6 +663,14 @@ def start_maths_simulator(simulator_id):
     with simulator_lock:
         if simulator_id == 'trig':
             active_simulators[session_id] = WebTrigSimulator() # type: ignore
+        elif simulator_id == 'projectile':
+            active_simulators[session_id] = WebProjectileSimulator() # type: ignore
+        elif simulator_id == 'optics':
+            active_simulators[session_id] = WebOpticsSimulator() # type: ignore
+        elif simulator_id == 'wave':
+            active_simulators[session_id] = WebWaveSimulator() # type: ignore
+        elif simulator_id == 'rotational':
+            active_simulators[session_id] = WebRotationalSimulator() # type: ignore
         else:
             return jsonify({'error': 'Unknown simulator'}), 400
     
@@ -675,40 +690,40 @@ def update_simulator(simulator_id):
     # Update parameters based on simulator type
     if simulator_id == 'projectile':
         if 'launch' in params:
-            sim.launch(params['launch']['velocity'], params['launch']['angle'])
+            sim.launch(params['launch']['velocity'], params['launch']['angle']) # type: ignore
     elif simulator_id == 'optics':
         if 'obj_x' in params:
-            sim.obj_x = params['obj_x']
+            sim.obj_x = params['obj_x'] # type: ignore
         if 'obj_h' in params:
-            sim.obj_h = params['obj_h']
+            sim.obj_h = params['obj_h'] # type: ignore
         if 'lens_x' in params:
-            sim.lens_x = params['lens_x']
+            sim.lens_x = params['lens_x'] # type: ignore
         if 'focal' in params:
-            sim.focal = params['focal']
+            sim.focal = params['focal'] # type: ignore
         if 'mode' in params:
-            sim.mode = params['mode']
+            sim.mode = params['mode'] # type: ignore
         if 'show_rays' in params:
-            sim.show_rays = params['show_rays']
+            sim.show_rays = params['show_rays'] # type: ignore
     elif simulator_id == 'wave':
         if 'freq' in params:
-            for s in sim.sources:
+            for s in sim.sources: # type: ignore
                 s['freq'] = params['freq']
         if 'amp' in params:
-            for s in sim.sources:
+            for s in sim.sources: # type: ignore
                 s['amp'] = params['amp']
         if 'paused' in params:
-            sim.paused = params['paused']
+            sim.paused = params['paused'] # type: ignore
     elif simulator_id == 'rotational':
         if 'radius' in params:
-            sim.radius_m = params['radius']
+            sim.radius_m = params['radius'] # type: ignore
         if 'omega' in params:
-            sim.omega = params['omega']
+            sim.omega = params['omega'] # type: ignore
     
     # Get frame
     if simulator_id == 'wave':
-        canvas = sim.update(dt=0.033)
+        canvas = sim.update(dt=0.033) # type: ignore
     else:
-        canvas = sim.update()
+        canvas = sim.update() # type: ignore
     
     img_base64 = image_to_base64(canvas)
     
@@ -731,20 +746,20 @@ def update_maths_simulator(simulator_id):
     # Update parameters for trig simulator
     if simulator_id == 'trig':
         if 'func' in params:
-            sim.func = params['func']
+            sim.func = params['func'] # type: ignore
         if 'angle_deg' in params:
-            sim.angle_deg = float(params['angle_deg'])
+            sim.angle_deg = float(params['angle_deg']) # type: ignore
         if 'x_left' in params:
-            sim.x_left = int(params['x_left'])
+            sim.x_left = int(params['x_left']) # type: ignore
         if 'x_right' in params:
-            sim.x_right = int(params['x_right'])
+            sim.x_right = int(params['x_right']) # type: ignore
         if 'y_clip' in params:
-            sim.y_clip = float(params['y_clip'])
+            sim.y_clip = float(params['y_clip']) # type: ignore
         if 'show_grid' in params:
-            sim.show_grid = bool(params['show_grid'])
+            sim.show_grid = bool(params['show_grid']) # type: ignore
     
     # Get frame
-    canvas = sim.update()
+    canvas = sim.update() # type: ignore
     img_base64 = image_to_base64(canvas)
     
     return jsonify({
@@ -1019,7 +1034,7 @@ def tta_summarize():
         if not topic:
             return jsonify({'error': 'Topic is required'}), 400
         
-        summary = summarize_topic(topic)
+        summary = summarize_topic(topic) # type: ignore
         return jsonify({
             'summary': summary,
             'topic': topic,
@@ -1041,7 +1056,7 @@ def tta_generate_questions():
         if not topic:
             return jsonify({'error': 'Topic is required'}), 400
         
-        questions = generate_questions(topic)
+        questions = generate_questions(topic) # type: ignore
         return jsonify({
             'questions': questions,
             'topic': topic
@@ -1071,7 +1086,7 @@ def tta_generate_audio():
         os.makedirs('temp_audio', exist_ok=True)
         
         # Generate speech
-        text_to_speech(text, filepath)
+        text_to_speech(text, filepath) # type: ignore
 
         # Auto-play generated file (background) — no new files created
         try:
@@ -1105,7 +1120,7 @@ def tta_generate_manim():
         if not topic:
             return jsonify({'error': 'Topic is required'}), 400
         
-        manim_code = generate_manim_code(topic)
+        manim_code = generate_manim_code(topic) # type: ignore
         
         return jsonify({
             'manim_code': manim_code,
@@ -1115,9 +1130,120 @@ def tta_generate_manim():
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
+def get_manim_class_name(code):
+    """Extract the first class name inheriting from Scene"""
+    import re
+    # Match various Scene types including custom ones - more robustly
+    match = re.search(r"class\s+(\w+)\s*\((?:Scene|MovingCameraScene|ThreeDScene|LinearTransformationScene|GraphScene|BarChart|SampleScene)", code)
+    if not match:
+        # even broader match
+        match = re.search(r"class\s+(\w+)\s*\(", code)
+    
+    if match:
+        return match.group(1)
+    return "AutoTeach"
+
+def start_manim_rendering(manim_code, topic, topic_filename=None):
+    """Utility function to start Manim rendering in a background thread"""
+    import threading
+    import subprocess
+    import re
+    import os
+    import sys
+    
+    if not manim_code or manim_code.strip().startswith('# Error'):
+        print(f"⚠️ Skipping Manim rendering for topic '{topic}' due to error code.")
+        return False
+
+    safe_topic = re.sub(r'[^A-Za-z0-9_]', '_', topic)
+    
+    # Check if already rendering
+    with rendering_lock:
+        if safe_topic in active_render_tasks:
+            print(f"⏳ Already rendering video for topic: {topic}")
+            return True
+        active_render_tasks.add(safe_topic)
+
+    def render():
+        try:
+            # Prepare file path
+            filename = topic_filename or (safe_topic + ".py")
+            os.makedirs('temp_manim', exist_ok=True)
+            filepath = os.path.join('temp_manim', filename)
+            
+            # Check if video already exists to skip re-rendering if manim code is the same
+            # (Simplistic check: if file exists and is recent)
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            video_output_path = os.path.join(base_dir, 'media', 'videos', safe_topic, '480p15', 'AutoTeach.mp4')
+            if os.path.exists(video_output_path):
+                # If video exists and was modified in the last 10 minutes, maybe skip?
+                # For now, let's just always render if requested, but at least we checked
+                print(f"ℹ️ Found existing video at {video_output_path}, will overwrite to ensure latest.")
+
+            # Save Manim code to file
+            with open(filepath, 'w', encoding='utf-8') as f:
+                f.write(manim_code)
+            
+            # Prepare command
+            python_cmd = sys.executable
+            # Ensure filepath is absolute
+            abs_filepath = os.path.abspath(filepath)
+            class_name = get_manim_class_name(manim_code)
+            
+            # Manim command (low quality for speed)
+            # Use list with shell=False for better Windows compatibility with paths containing spaces
+            cmd = [python_cmd, "-m", "manim", "-ql", "-v", "WARNING", abs_filepath, class_name]
+            print(f"🎬 Background rendering started for: {topic}")
+            print(f"🔧 CMD LIST: {cmd}")
+            
+            # Prepare environment with explicit ffmpeg path
+            env = os.environ.copy()
+            ffmpeg_path = r"C:\tools\ffmpeg\bin"
+            if ffmpeg_path not in env.get("PATH", ""):
+                env["PATH"] = ffmpeg_path + os.pathsep + env.get("PATH", "")
+            
+            # Run Manim and wait for completion
+            process = subprocess.Popen(
+                cmd, 
+                shell=False,
+                cwd=base_dir, 
+                env=env,
+                stdout=subprocess.PIPE, 
+                stderr=subprocess.PIPE,
+                text=True
+            )
+
+            try:
+                stdout, stderr = process.communicate(timeout=600)
+                if process.returncode == 0:
+                    print(f"✅ Video for '{topic}' rendered successfully!")
+                else:
+                    print(f"❌ Video rendering for '{topic}' failed (code: {process.returncode})")
+                    if stderr: 
+                        err_msg = str(stderr)
+                        print("Error output available.")
+                        if len(err_msg) > 500:
+                            print(err_msg[-500:])
+                        else:
+                            print(err_msg)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                print(f"❌ Video rendering for '{topic}' timed out after 10 minutes")
+        except Exception as e:
+            print(f"❌ Exception during background rendering: {e}")
+        finally:
+            with rendering_lock:
+                if safe_topic in active_render_tasks:
+                    active_render_tasks.remove(safe_topic)
+
+    # Start thread
+    thread = threading.Thread(target=render, daemon=False)
+    thread.start()
+    return True
+
 @app.route('/api/tta/render-video', methods=['POST'])
 def tta_render_video():
-    """Render Manim code to video"""
+    """Render Manim code to video - Triggered explicitly by frontend"""
     if not TTA_AVAILABLE:
         return jsonify({'error': 'TTA module not available'}), 500
     
@@ -1129,92 +1255,9 @@ def tta_render_video():
         if not manim_code:
             return jsonify({'error': 'Manim code is required'}), 400
         
-        # Save Manim code to file
-        filename = re.sub(r'[^A-Za-z0-9_]', '_', topic) + ".py"
-        filepath = os.path.join('temp_manim', filename)
-        os.makedirs('temp_manim', exist_ok=True)
+        # Start rendering using common utility
+        start_manim_rendering(manim_code, topic)
         
-        with open(filepath, 'w', encoding='utf-8') as f:
-            f.write(manim_code)
-        
-        # Render video in background
-        def render():
-            import sys
-            python_cmd = sys.executable
-            # Get absolute paths
-            base_dir = os.path.dirname(os.path.abspath(__file__))
-            abs_filepath = os.path.abspath(filepath)
-            filename_only = os.path.basename(filepath)
-            filename_without_ext = os.path.splitext(filename_only)[0]
-            
-            # Manim outputs to media/videos/<filename_without_ext>/<quality>/<scene>.mp4
-            # Use -pql for preview quality low (faster rendering)
-            # Run from project root so media directory is created there
-            cmd = f"{python_cmd} -m manim -pql {abs_filepath} AutoTeach"
-            print(f"🎬 Starting video rendering...")
-            print(f"📁 Working directory: {base_dir}")
-            print(f"📄 Manim file: {abs_filepath}")
-            print(f"📄 Filename (for output): {filename_without_ext}")
-            print(f"🔧 Command: {cmd}")
-            
-            try:
-                # Run Manim and capture output
-                process = subprocess.Popen(
-                    cmd, 
-                    shell=True, 
-                    cwd=base_dir, 
-                    stdout=subprocess.PIPE, 
-                    stderr=subprocess.PIPE,
-                    text=True
-                )
-                
-                # Wait for completion with timeout
-                try:
-                    stdout, stderr = process.communicate(timeout=600)
-                    return_code = process.returncode
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    stdout, stderr = process.communicate()
-                    return_code = -1
-                    print(f"❌ Video rendering timed out after 10 minutes")
-                
-                if return_code == 0:
-                    print(f"✅ Video rendered successfully!")
-                    if stdout:
-                        output = stdout[-1000:] if len(stdout) > 1000 else stdout
-                        print("Manim output:", output)
-                    
-                    # Check if video file exists
-                    expected_paths = [
-                        os.path.join(base_dir, 'media', 'videos', filename_without_ext, '480p15', 'AutoTeach.mp4'),
-                        os.path.join(base_dir, 'media', 'videos', filename_without_ext, '720p30', 'AutoTeach.mp4'),
-                    ]
-                    found = False
-                    for path in expected_paths:
-                        if os.path.exists(path):
-                            print(f"✅ Video file found at: {path}")
-                            found = True
-                            break
-                    if not found:
-                        print(f"⚠️ Video file not found in expected locations")
-                        print(f"   Searched: {expected_paths}")
-                else:
-                    print(f"❌ Video rendering failed (return code: {return_code})")
-                    if stderr:
-                        error = stderr[-1000:] if len(stderr) > 1000 else stderr
-                        print("Error output:", error)
-                    if stdout:
-                        output = stdout[-1000:] if len(stdout) > 1000 else stdout
-                        print("Standard output:", output)
-            except Exception as e:
-                print(f"❌ Exception during video rendering: {e}")
-                import traceback
-                traceback.print_exc()
-        
-        render_thread = threading.Thread(target=render)
-        render_thread.start()
-        
-        # Return immediately with status
         return jsonify({
             'status': 'rendering',
             'message': 'Video rendering started. This may take a few minutes.',
@@ -1286,31 +1329,46 @@ def tta_get_video(topic):
         # Manim saves videos as: media/videos/<filename_without_ext>/<quality>/AutoTeach.mp4
         # The filename is the topic name with special chars replaced
         possible_paths = [
-            # Standard Manim output locations
-            os.path.join(base_dir, 'media', 'videos', safe_topic, '480p15', 'AutoTeach.mp4'),
-            os.path.join(base_dir, 'media', 'videos', safe_topic, '720p30', 'AutoTeach.mp4'),
-            os.path.join(base_dir, 'media', 'videos', safe_topic, '1080p60', 'AutoTeach.mp4'),
+            # Directories (where Manim saves by default)
+            os.path.join(base_dir, 'media', 'videos', safe_topic, '480p15'),
+            os.path.join(base_dir, 'media', 'videos', safe_topic, 'ql'),
+            os.path.join(base_dir, 'media', 'videos', safe_topic, '720p30'),
+            os.path.join(base_dir, 'media', 'videos', safe_topic, '1080p60'),
             # Alternative locations
-            os.path.join(base_dir, 'temp_manim', 'media', 'videos', safe_topic, '480p15', 'AutoTeach.mp4'),
-            # Direct temp_manim location
+            os.path.join(base_dir, 'temp_manim', 'media', 'videos', safe_topic, '480p15'),
+            # Direct files
             os.path.join(base_dir, 'temp_manim', safe_topic + '.mp4'),
         ]
         
         print(f"🔍 Searching for video with topic: {topic} (safe: {safe_topic})")
         
         # Check all possible paths
-        for path in possible_paths:
-            if os.path.exists(path):
-                file_size = os.path.getsize(path)
-                print(f"✅ Found video at: {path} (size: {file_size} bytes)")
-                response = send_file(path, mimetype='video/mp4')
-                # Add CORS headers for web playback
-                response.headers.add('Access-Control-Allow-Origin', '*')
-                response.headers.add('Access-Control-Allow-Methods', 'GET, OPTIONS, HEAD')
-                response.headers.add('Access-Control-Allow-Headers', 'Range, Content-Type')
-                response.headers.add('Accept-Ranges', 'bytes')
-                response.headers.add('Content-Type', 'video/mp4')
-                return response
+        for base_path in possible_paths:
+            if os.path.exists(base_path):
+                target_path = None
+                # If it's a directory, look for any .mp4 inside
+                if os.path.isdir(base_path):
+                    import glob
+                    # Exclude partial_movie_files directory
+                    mp4_files = [f for f in glob.glob(os.path.join(base_path, "**", "*.mp4"), recursive=True) 
+                                if "partial_movie_files" not in f]
+                    if mp4_files:
+                        # Return the first mp4 found
+                        mp4_files.sort(key=os.path.getsize, reverse=True)
+                        target_path = mp4_files[0]
+                elif base_path.lower().endswith('.mp4'):
+                    target_path = base_path
+                
+                if target_path:
+                    file_size = os.path.getsize(target_path)
+                    print(f"✅ Found video at: {target_path} ({file_size} bytes)")
+                    response = send_file(target_path, mimetype='video/mp4')
+                    # Add CORS headers for web playback
+                    response.headers.add('Access-Control-Allow-Origin', '*')
+                    response.headers.add('Access-Control-Allow-Methods', 'GET, OPTIONS, HEAD')
+                    response.headers.add('Access-Control-Allow-Headers', 'Range, Content-Type')
+                    response.headers.add('Accept-Ranges', 'bytes')
+                    return response
         
         # If not found, list what directories exist
         media_dir = os.path.join(base_dir, 'media', 'videos')
@@ -1359,7 +1417,7 @@ def tta_process():
         
         # Step 1: Generate summary
         print(f"📝 Generating summary for topic: {topic}")
-        summary = summarize_topic(topic)
+        summary = summarize_topic(topic) # type: ignore
         print(f"✅ Summary generated ({len(summary)} characters)")
         
         # Step 2: Generate audio (wait for it to complete)
@@ -1368,7 +1426,7 @@ def tta_process():
         os.makedirs('temp_audio', exist_ok=True)
         
         try:
-            text_to_speech(summary, audio_filepath)
+            text_to_speech(summary, audio_filepath) # type: ignore
             print(f"✅ Audio generated: {audio_filepath}")
         except Exception as e:
             print(f"❌ Error generating audio: {e}")
@@ -1378,7 +1436,7 @@ def tta_process():
         print(f"🎬 Generating Manim code for topic: {topic}")
         manim_code = None
         try:
-            manim_code = generate_manim_code(topic)
+            manim_code = generate_manim_code(topic) # type: ignore
             if manim_code and len(manim_code) > 0:
                 print(f"✅ Manim code generated successfully ({len(manim_code)} characters)")
                 print(f"   First 100 chars: {manim_code[:100]}...")
@@ -1391,86 +1449,14 @@ def tta_process():
             traceback.print_exc()
             manim_code = f"# Error generating Manim code: {str(e)}\n# Please check the API connection and try again."
         
-        # Step 3.5: START RENDERING VIDEO IMMEDIATELY (ONE GO - USING TTA.PY!)
-        print(f"🔍 Checking if we should render video...")
-        print(f"   manim_code exists: {manim_code is not None}")
-        if manim_code:
-            print(f"   manim_code length: {len(manim_code)}")
-            print(f"   starts with '# Error': {manim_code.strip().startswith('# Error')}")
-            print(f"   First 50 chars: {manim_code[:50]}")
-        
-        should_render = manim_code and len(manim_code) > 10 and not manim_code.strip().startswith('# Error')
-        print(f"   Should render: {should_render}")
-        
-        if should_render:
-            print(f"🎬🎬🎬 STARTING VIDEO RENDERING NOW - ONE GO!")
-            safe_topic = re.sub(r'[^A-Za-z0-9_]', '_', topic)
-            filename = safe_topic + ".py"
-            filepath = filename 
-            
-            # Save Manim code to file
-            with open(filepath, 'w', encoding='utf-8') as f:
-                f.write(manim_code)
-            print(f"✅ Manim code saved to: {filepath}")
-            
-            # Start rendering in background thread IMMEDIATELY (using tta.py approach)
-            def start_rendering():
-                try:
-                    import sys
-                    base_dir = os.path.dirname(os.path.abspath(__file__))
-                    abs_filepath = os.path.abspath(filepath)
-                    python_cmd = sys.executable
-                    filename_without_ext = os.path.splitext(os.path.basename(filepath))[0]
-                    cmd = f"{python_cmd} -m manim -ql {abs_filepath} AutoTeach"
-                    
-                    print(f"🎬🎬🎬 RENDERING VIDEO NOW!")
-                    print(f"📁 Working directory: {base_dir}")
-                    print(f"📄 File: {abs_filepath}")
-                    print(f"📄 Output will be in: media/videos/{filename_without_ext}/480p15/AutoTeach.mp4")
-                    print(f"🔧 Command: {cmd}")
-                    
-                    # Run Manim and wait for completion
-                    result = subprocess.run(cmd, shell=True, cwd=base_dir, capture_output=True, text=True, timeout=600)
-                    
-                    if result.returncode == 0:
-                        print(f"✅✅✅ VIDEO RENDERED SUCCESSFULLY!")
-                        if result.stdout:
-                            output = result.stdout[-1000:] if len(result.stdout) > 1000 else result.stdout
-                            print("Manim output:", output)
-                        
-                        # Verify video file exists
-                        expected_path = os.path.join(base_dir, 'media', 'videos', filename_without_ext, '480p15', 'AutoTeach.mp4')
-                        if os.path.exists(expected_path):
-                            file_size = os.path.getsize(expected_path)
-                            print(f"✅✅✅ VIDEO FILE CONFIRMED: {expected_path} ({file_size} bytes)")
-                        else:
-                            print(f"⚠️ Video file not found at expected path: {expected_path}")
-                    else:
-                        print(f"❌ Video rendering failed (return code: {result.returncode})")
-                        if result.stderr:
-                            error = result.stderr[-1000:] if len(result.stderr) > 1000 else result.stderr
-                            print("Error:", error)
-                        if result.stdout:
-                            output = result.stdout[-1000:] if len(result.stdout) > 1000 else result.stdout
-                            print("Output:", output)
-                except subprocess.TimeoutExpired:
-                    print(f"❌ Video rendering timed out after 10 minutes")
-                except Exception as e:
-                    print(f"❌ Error in video rendering: {e}")
-                    import traceback
-                    traceback.print_exc()
-            
-            # Start rendering thread IMMEDIATELY (non-daemon so it completes)
-            render_thread = threading.Thread(target=start_rendering, daemon=False)
-            render_thread.start()
-            print(f"✅✅✅ VIDEO RENDERING THREAD STARTED - IT'S WORKING NOW!")
-            print(f"   Thread ID: {render_thread.ident}")
-            print(f"   Thread is alive: {render_thread.is_alive()}")
+        # Step 3.5: START RENDERING VIDEO IMMEDIATELY (ONE GO!)
+        print(f"🎬 Starting background rendering for: {topic}")
+        start_manim_rendering(manim_code, topic)
         
         # Step 4: Generate questions
         print(f"🧠 Generating questions for topic: {topic}")
         try:
-            questions = generate_questions(topic)
+            questions = generate_questions(topic) # type: ignore
             if questions and len(questions) > 0:
                 print(f"✅ Questions generated successfully ({len(questions)} characters)")
             else:
@@ -1551,6 +1537,19 @@ def tta_process():
         return jsonify(response_data)
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+# Root and Static File Serving
+@app.route('/')
+def serve_index():
+    return send_from_directory(os.getcwd(), 'index.html')
+
+@app.route('/<path:path>')
+def serve_root_files(path):
+    # If path is a directory (like subjects/physics), serve its index.html
+    full_path = os.path.join(os.getcwd(), path)
+    if os.path.isdir(full_path):
+        return send_from_directory(full_path, 'index.html')
+    return send_from_directory(os.getcwd(), path)
 
 if __name__ == '__main__':
     print("Starting EduVision Physics Backend Server...")

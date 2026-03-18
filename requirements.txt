@@ -14,4 +14,6 @@ manim>=0.18.0
 # Note: playsound doesn't work on Python 3.13+, so we use pygame as alternative for audio playback
 # pygame is used as a fallback when playsound is not available
 # Manim is required for rendering animations from generated code
+streamlit>=1.30.0
+plotly>=5.18.0
 

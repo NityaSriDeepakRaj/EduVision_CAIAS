@@ -2,92 +2,89 @@ from manim import *
 
 class AutoTeach(Scene):
     def construct(self):
-        # 1) TITLE
-        title = Text("Binary Search", font_size=72, color=YELLOW).to_edge(UP)
-        subtitle = Text("Fast searching in a sorted list", font_size=32).next_to(title, DOWN)
-        self.play(Write(title), FadeIn(subtitle))
+        # Title
+        title = Text("Binary Search", font_size=72, color=YELLOW)
+        subtitle = Text("The Fast Way to Find", font_size=36, color=WHITE).next_to(title, DOWN)
+        self.play(Write(title), Write(subtitle))
         self.wait(2)
-        self.play(FadeOut(subtitle))
+        self.play(FadeOut(title), FadeOut(subtitle))
 
-        # 2) CONCEPT INTRO
+        # Concept introduction
         concept = VGroup(
-            Text("Binary Search works like finding a word in a dictionary:", font_size=28),
-            Text("open in the middle, then go left or right.", font_size=28)
-        ).arrange(DOWN, buff=0.3).next_to(title, DOWN, buff=0.6)
-        self.play(Write(concept))
-        self.wait(2)
+            Text("Binary Search works on SORTED arrays", font_size=32),
+            Text("It halves the search space each step", font_size=32),
+            Text("Time complexity: O(log n)", font_size=32, color=GREEN)
+        ).arrange(DOWN).to_edge(UP)
+        self.play(FadeIn(concept))
+        self.wait(3)
         self.play(FadeOut(concept))
 
-        # 3) STEP-BY-STEP DETAILED ANIMATION
-        # Array
-        values = [3, 7, 9, 12, 15, 18, 22, 25, 30, 35]
-        target = 18
-        target_text = Text(f"Target: {target}", font_size=36, color=GREEN).to_edge(LEFT).shift(UP*2)
-        self.play(Write(target_text))
-
-        squares = VGroup(*[Square(side_length=1.2).add(Text(str(v), font_size=32)) for v in values])
-        squares.arrange(RIGHT, buff=0.05).next_to(title, DOWN, buff=1.2)
+        # Create array
+        arr = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91]
+        squares = VGroup(*[
+            Square(side_length=1).add(Text(str(num), font_size=24))
+            for num in arr
+        ]).arrange(RIGHT, buff=0).to_edge(UP, buff=1.5)
         self.play(Create(squares))
         self.wait(1)
 
-        # Pointers
-        low = 0
-        high = len(values) - 1
-        low_arrow = Arrow(start=DOWN, end=UP, color=BLUE).scale(0.8).next_to(squares[low], DOWN, buff=0.3)
-        high_arrow = Arrow(start=DOWN, end=UP, color=RED).scale(0.8).next_to(squares[high], DOWN, buff=0.3)
-        low_label = Text("low", font_size=24, color=BLUE).next_to(low_arrow, DOWN)
-        high_label = Text("high", font_size=24, color=RED).next_to(high_arrow, DOWN)
-        self.play(Create(low_arrow), Write(low_label))
-        self.play(Create(high_arrow), Write(high_label))
+        # Target value
+        target_text = Text("Target: 23", font_size=36, color=RED).to_edge(LEFT).shift(UP*2)
+        self.play(FadeIn(target_text))
         self.wait(1)
 
-        # Search loop
-        while low <= high:
+        # Binary search steps
+        low, high = 0, len(arr) - 1
+        found = False
+        step_text = Text("", font_size=28).to_edge(DOWN)
+
+        while low <= high and not found:
             mid = (low + high) // 2
-            mid_arrow = Arrow(start=DOWN, end=UP, color=YELLOW).scale(0.8).next_to(squares[mid], DOWN, buff=0.3)
-            mid_label = Text("mid", font_size=24, color=YELLOW).next_to(mid_arrow, DOWN)
-            self.play(Create(mid_arrow), Write(mid_label))
+            mid_text = Text(f"Mid index: {mid}", font_size=28, color=BLUE).next_to(target_text, DOWN, buff=0.5)
+            self.play(FadeIn(mid_text))
             self.wait(1)
 
-            # Highlight comparison
-            self.play(squares[mid].animate.set_fill(YELLOW, opacity=0.4))
+            # Highlight mid
+            mid_square = squares[mid]
+            self.play(mid_square.animate.scale(1.2).set_color(BLUE))
             self.wait(1)
 
-            if values[mid] == target:
-                # Found
-                self.play(squares[mid].animate.set_fill(GREEN, opacity=0.6))
-                found_text = Text("Found it!", font_size=36, color=GREEN).next_to(squares, DOWN, buff=1.5)
-                self.play(Write(found_text))
+            if arr[mid] == 23:
+                found = True
+                result = Text("Found!", font_size=36, color=GREEN).next_to(mid_text, DOWN, buff=0.5)
+                self.play(FadeIn(result))
                 self.wait(2)
+                self.play(FadeOut(mid_text), FadeOut(result))
                 break
-            elif values[mid] < target:
-                # Go right
-                self.play(squares[mid].animate.set_fill(WHITE, opacity=0.3))
-                explain = Text("18 > mid, move low to mid + 1", font_size=26).next_to(squares, DOWN, buff=1.5)
-                self.play(Write(explain))
-                self.wait(2)
+            elif arr[mid] < 23:
+                step = Text(f"{arr[mid]} < 23, search right", font_size=28).next_to(step_text, UP, buff=0.3)
+                self.play(FadeIn(step))
+                self.wait(1)
+                # Fade out left part
+                fade_group = VGroup(*squares[low:mid+1])
+                self.play(fade_group.animate.set_opacity(0.3))
                 low = mid + 1
-                new_low_arrow = Arrow(start=DOWN, end=UP, color=BLUE).scale(0.8).next_to(squares[low], DOWN, buff=0.3)
-                self.play(Transform(low_arrow, new_low_arrow), low_label.animate.next_to(new_low_arrow, DOWN))
-                self.play(FadeOut(explain))
             else:
-                # Go left
-                self.play(squares[mid].animate.set_fill(WHITE, opacity=0.3))
-                explain = Text("18 < mid, move high to mid - 1", font_size=26).next_to(squares, DOWN, buff=1.5)
-                self.play(Write(explain))
-                self.wait(2)
+                step = Text(f"{arr[mid]} > 23, search left", font_size=28).next_to(step_text, UP, buff=0.3)
+                self.play(FadeIn(step))
+                self.wait(1)
+                # Fade out right part
+                fade_group = VGroup(*squares[mid:high+1])
+                self.play(fade_group.animate.set_opacity(0.3))
                 high = mid - 1
-                new_high_arrow = Arrow(start=DOWN, end=UP, color=RED).scale(0.8).next_to(squares[high], DOWN, buff=0.3)
-                self.play(Transform(high_arrow, new_high_arrow), high_label.animate.next_to(new_high_arrow, DOWN))
-                self.play(FadeOut(explain))
 
-            self.play(FadeOut(mid_arrow), FadeOut(mid_label))
+            self.play(FadeOut(mid_text), FadeOut(step))
+            self.wait(1)
 
-        # 4) FINAL SUMMARY
+        # Final summary
         summary = VGroup(
-            Text("Binary Search repeatedly halves the search space.", font_size=28),
-            Text("Time complexity: O(log n)", font_size=28, color=YELLOW)
-        ).arrange(DOWN, buff=0.3).next_to(squares, DOWN, buff=1.5)
-        self.play(Write(summary))
-        self.wait(3)
-        self.play(FadeOut(summary), FadeOut(found_text), FadeOut(target_text), FadeOut(squares), FadeOut(low_arrow), FadeOut(high_arrow), FadeOut(low_label), FadeOut(high_label), FadeOut(title))
+            Text("Binary Search Summary:", font_size=36, color=YELLOW),
+            Text("1. Array must be sorted", font_size=28),
+            Text("2. Compare with middle element", font_size=28),
+            Text("3. Discard half of the array", font_size=28),
+            Text("4. Repeat until found", font_size=28),
+            Text("Efficient: O(log n) time", font_size=28, color=GREEN)
+        ).arrange(DOWN).to_edge(DOWN, buff=1)
+        self.play(FadeIn(summary))
+        self.wait(4)
+        self.play(FadeOut(summary), FadeOut(squares), FadeOut(target_text))
